@@ -48,7 +48,12 @@ namespace ReasonMCP.Core.Extensions
                 var ollamaClient = new OllamaApiClient(httpClient) { SelectedModel = "Reason" };
 
                 IChatClient chatClient = new ChatClientBuilder(ollamaClient)
-                    .UseFunctionInvocation()
+                    //  A small model can get stuck asking for tools: stop it after a few rounds
+                    .UseFunctionInvocation(configure: client => client.MaximumIterationsPerRequest = 8)
+                    .Use(innerClient => new TextToolCallChatClient(
+                        innerClient,
+                        sp.GetRequiredService<ILogger<TextToolCallChatClient>>()
+                    ))
                     .Build();
 
                 return chatClient.AsChatCompletionService();
