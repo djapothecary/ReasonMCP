@@ -35,62 +35,73 @@ namespace ReasonMCP.Enrichment.Services
         }
 
         public async Task<bool> CodebaseChunkUpsertAsync(
+            string filePath,
             IEnumerable<CodeChunk> chunks,
             CancellationToken cancellationToken = default
         )
         {
-            // placeHolder for chunk.FilenPath for error handlings
-            var chunkFilePath = string.Empty;
-            bool upsertSuccess = false;
             try
             {
+                //  1.  Embed every chunk first. If embedding fails partway, nothing has been
+                //      touched yet and the file's previous chunks stay searchable.
+                var records = new List<CodebaseVectorModel>();
+
                 //  Flattens any sub-chunks directly into the main iteration
-                var safeChunks = chunks.SelectMany(EnforceTokenLimit);
-                foreach (var chunk in safeChunks)
+                foreach (var chunk in chunks.SelectMany(EnforceTokenLimit))
                 {
                     if (string.IsNullOrWhiteSpace(chunk.Content))
                         continue;
 
                     _logger.LogTrace("Generating embeddings for Code node: {NodeUri}", chunk.NodeUri);
 
-                    //  1.  Generate the Embedding
                     var generatedEmbeddings = await _embeddingGenerator.GenerateAsync(
                         new[] { chunk.Content },
                         cancellationToken: cancellationToken
                     );
 
-                    //  2.  Map the DTO to the Vector Database Entity
-                    var record = new CodebaseVectorModel
+                    records.Add(new CodebaseVectorModel
                     {
                         Id = Guid.NewGuid().ToString(),
                         Text = chunk.Content,
                         Vector = generatedEmbeddings.First().Vector,
-                        FilePath = chunk.FilePath,
+                        //  Always the queue's path: re-ingestion finds and replaces records by it
+                        FilePath = filePath,
                         NodeType = chunk.NodeType,
                         NodeUri = chunk.NodeUri
-                    };
-
-                    chunkFilePath = chunk.FilePath;
-
-                    upsertSuccess = await _ingestionService.IngestEnrichedCodebaseRecordAsync(
-                        record,
-                        cancellationToken
-                    );
-
-                    _logger.LogTrace($"Successfully upserted {record.NodeUri}", chunk.NodeUri);
-
-                    int chunkCount = 1;
-                    Console.WriteLine($"Successfully upserted {chunkFilePath}  Chunk Count: {chunkCount}", chunkFilePath, chunkCount);
-                    chunkCount++;
+                    });
                 }
+
+                //  2.  Swap the file's old chunks for the new ones
+                var removed = await _ingestionService.ReplaceCodebaseFileRecordsAsync(
+                    filePath,
+                    records,
+                    cancellationToken
+                );
+
+                _logger.LogTrace(
+                    "Upserted {Count} chunk(s) for {FilePath}, replacing {Removed}",
+                    records.Count,
+                    filePath,
+                    removed
+                );
+
+                Console.WriteLine($"Successfully upserted {filePath}  Chunk Count: {records.Count}  Replaced: {removed}");
+                return true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
-                await _ingestionQueue.MarkFailedExceptionAsync(chunkFilePath, "An error occured during chunk upsert: " + ex.Message, cancellationToken);
+                _logger.LogError(ex, "Chunk upsert failed for {FilePath}", filePath);
+                await _ingestionQueue.MarkFailedExceptionAsync(
+                    filePath,
+                    "An error occured during chunk upsert: " + ex.Message,
+                    cancellationToken
+                );
                 return false;
             }
-
-            return upsertSuccess;
         }
 
         /// <summary>

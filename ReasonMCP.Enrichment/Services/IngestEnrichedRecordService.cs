@@ -61,6 +61,58 @@ namespace ReasonMCP.Enrichment.Services
             }
         }
 
+        public async Task<int> ReplaceCodebaseFileRecordsAsync(
+            string filePath,
+            IReadOnlyList<CodebaseVectorModel> records,
+            CancellationToken cancellationToken = default
+        )
+        {
+            await _codebaseCollection.EnsureCollectionExistsAsync(cancellationToken);
+
+            var removed = await DeleteCodebaseFileRecordsAsync(filePath, cancellationToken);
+
+            if (records.Count > 0)
+            {
+                await _codebaseCollection.UpsertAsync(records, cancellationToken);
+            }
+
+            return removed;
+        }
+
+        public async Task<int> DeleteCodebaseFileRecordsAsync(
+            string filePath,
+            CancellationToken cancellationToken = default
+        )
+        {
+            await _codebaseCollection.EnsureCollectionExistsAsync(cancellationToken);
+
+            //  FilePath is indexed, so this is a cheap lookup even on a large store.
+            //  Page through the keys: a large file can have more chunks than one page.
+            const int PageSize = 500;
+            var removed = 0;
+
+            while (true)
+            {
+                var keys = new List<string>(PageSize);
+
+                await foreach (var existing in _codebaseCollection.GetAsync(
+                    r => r.FilePath == filePath,
+                    PageSize,
+                    cancellationToken: cancellationToken))
+                {
+                    keys.Add(existing.Id);
+                }
+
+                if (keys.Count == 0)
+                {
+                    return removed;
+                }
+
+                await _codebaseCollection.DeleteAsync(keys, cancellationToken);
+                removed += keys.Count;
+            }
+        }
+
         public async Task<bool> IngestEnrichedDocumentRecordAsync(
             DocumentVectorModel record,
             CancellationToken cancellationToken = default
