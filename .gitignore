@@ -1,0 +1,37 @@
+# Your own settings. Start from ReasonMCP.Core/SharedConfigurations.Templates.
+ReasonMCP.Core/SharedConfigurations/
+appsettings.json
+appsettings.*.json
+*.user
+.env
+
+# Your own data: databases, chat history, models and generated playbooks
+ReasonData/
+VectorDb/
+*.db
+*.db-shm
+*.db-wal
+ReasonMCP/models/
+.reason/playbooks/
+
+# Build output
+**/bin/
+**/obj/
+**/debug/
+publish/
+TestResults/
+*.dll
+*.lscache
+debug.log
+ReasonMCP.Core/mcp-dist/
+
+# VS Code extension
+reason-vscode/node_modules/
+reason-vscode/out/
+reason-vscode/.vscode-test/
+reason-vscode/*.vsix
+
+# Editors
+.vs/
+.vscode/
+*.code-workspace
