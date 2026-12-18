@@ -27,7 +27,7 @@ namespace ReasonMCP.Core.Data
             //  concurrent readers alongside a single writer instead.
             _connectionString = new SqliteConnectionStringBuilder
             {
-                DataSource = config.CurrentValue.IngestionQueueDbPath,
+                DataSource = SqliteFileLocation.EnsureDirectoryFor(config.CurrentValue.IngestionQueueDbPath),
                 Mode = SqliteOpenMode.ReadWriteCreate,
                 DefaultTimeout = BusyTimeoutSeconds
             }.ToString();

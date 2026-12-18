@@ -16,7 +16,7 @@ namespace ReasonMCP.Core.Data
             ILogger<ReferenceDbConnectionFactory> logger
         )
         {
-            _connectionString = $"Data Source={config.CurrentValue.ReferenceDbPath};Mode=ReadWriteCreate;";
+            _connectionString = $"Data Source={SqliteFileLocation.EnsureDirectoryFor(config.CurrentValue.ReferenceDbPath)};Mode=ReadWriteCreate;";
             _logger = logger;
         }
 
