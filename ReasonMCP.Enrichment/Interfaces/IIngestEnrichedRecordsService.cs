@@ -9,6 +9,24 @@ namespace ReasonMCP.Enrichment.Interfaces
             CancellationToken cancellationToken = default
         );
 
+        /// <summary>
+        /// Deletes every Codebase record stored for <paramref name="filePath"/>, then writes
+        /// <paramref name="records"/>. Returns how many old records were removed. Throws on failure.
+        /// </summary>
+        Task<int> ReplaceCodebaseFileRecordsAsync(
+            string filePath,
+            IReadOnlyList<CodebaseVectorModel> records,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Deletes every Codebase record stored for <paramref name="filePath"/>. Returns the count removed.
+        /// </summary>
+        Task<int> DeleteCodebaseFileRecordsAsync(
+            string filePath,
+            CancellationToken cancellationToken = default
+        );
+
         Task<bool> IngestEnrichedDocumentRecordAsync(
             DocumentVectorModel record,
             CancellationToken cancellationToken = default

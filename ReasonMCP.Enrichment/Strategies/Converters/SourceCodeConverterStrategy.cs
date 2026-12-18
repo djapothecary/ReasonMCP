@@ -72,6 +72,7 @@ namespace ReasonMCP.Enrichment.Strategies.Converters
 
             return await codebaseRecordIngestService
                 .CodebaseChunkUpsertAsync(
+                    filePath,
                     chunks,
                     cancellationToken
                 );
