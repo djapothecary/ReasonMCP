@@ -86,15 +86,16 @@ It listens on `http://127.0.0.1:5000`, and `http://127.0.0.1:5000/health` shows 
 To stop it in an emergency, create any file in `ReasonData/EscapeHatch`.
 
 ### 4. Set up the models
-The server starts without Ollama, but search, ingestion and agent chat need it. It asks Ollama for three models by name:
+The server starts without Ollama, but search, ingestion and agent chat need it. It asks Ollama for these models by name:
 
 | Model | Used for |
 | --- | --- |
 | `nomic-embed-text:v1.5` | Embeddings (`ollama pull nomic-embed-text:v1.5`) |
 | `Reason` | Agent chat |
 | `Mnemosyne` | Conversation summaries |
+| `Seraph` | Explaining review findings (optional) |
 
-`Reason` and `Mnemosyne` are custom names. Create them from a base model of your choice with [`ollama create`](https://docs.ollama.com/modelfile). `Reason` needs a model that supports tool calling.
+`Reason`, `Mnemosyne` and `Seraph` are custom names. Create them from a base model of your choice with [`ollama create`](https://docs.ollama.com/modelfile). `Reason` needs a model that supports tool calling.
 
 ### 5. Connect an MCP client
 For VS Code, add this to `.vscode/mcp.json`:
@@ -117,7 +118,7 @@ The extension in `reason-vscode` adds the agents to VS Code chat. Publish the se
 dotnet publish ReasonMCP.Server -c Release -r win-x64 -o C:\Tools\ReasonMCPServer
 ```
 ```powershell
-cd reason-vscode; npm install; npx @vscode/vsce package; code --install-extension reason-vscode-0.0.4.vsix
+cd reason-vscode; npm install; npx @vscode/vsce package; code --install-extension reason-vscode-0.0.5.vsix
 ```
 
 Set `reasonmcp.serverPath` in VS Code to the published program, such as `C:\Tools\ReasonMCPServer\ReasonMCP.Server.exe`. The extension starts it when needed, unless a ReasonMCP server is already running. If it fails to start, see **ReasonMCP Server** in the Output panel, and use **ReasonMCP: Start Server** to try again.

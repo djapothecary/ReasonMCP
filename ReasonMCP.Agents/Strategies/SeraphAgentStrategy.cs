@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.SemanticKernel.ChatCompletion;
@@ -138,8 +139,39 @@ namespace ReasonMCP.Agents.Strategies
             string prompt
         )
         {
-            var agentResponse = new List<ChatMessageRecord>();
-            return agentResponse;
+            var agentProfile = await _agentProfileService.LoadAgentProfileAsync(
+                _settings.Agents["seraph"].AgentProfilePath
+            );
+
+            return await _seraphAgent.ReviewAsync(
+                agentProfile,
+                payload,
+                await LoadReasonsLastAnswerAsync()
+            );
+        }
+
+        private async Task<string?> LoadReasonsLastAnswerAsync()
+        {
+            var fullPath = _rootDirectory + _historyDirectory + _settings.Agents["reason"].HistoryFilename + _fileExtension;
+            if (!File.Exists(fullPath))
+                return null;
+
+            //  One message per line, oldest first
+            string? lastAnswer = null;
+            await foreach (var line in File.ReadLinesAsync(fullPath))
+            {
+                try
+                {
+                    if (JsonSerializer.Deserialize<ChatMessageRecord>(line) is { Role: "assistant" } answer)
+                        lastAnswer = answer.Content;
+                }
+                catch (JsonException)
+                {
+                    //  Skip a line that was cut short, such as by a crash
+                }
+            }
+
+            return lastAnswer;
         }
     }
 }

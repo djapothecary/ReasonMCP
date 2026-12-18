@@ -9,6 +9,7 @@ import { registerEsperParticipant } from './participants/esper';
 import { registerTankParticipant } from './participants/tank';
 import { registerGladosParticipant } from './participants/glados';
 import { registerDozerParticipant } from './participants/dozer';
+import { registerSeraphParticipant } from './participants/seraph';
 
 export async function activate(context: vscode.ExtensionContext) {
     //  1.  Connect to the C# server, starting it in the background if needed
@@ -62,6 +63,7 @@ export async function activate(context: vscode.ExtensionContext) {
     registerTankParticipant(context);
     registerGladosParticipant(context);
     registerDozerParticipant(context);
+    registerSeraphParticipant(context);
 }
 
 export async function deactivate() {
