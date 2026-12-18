@@ -7,6 +7,7 @@
   <Project Path="ReasonMCP.Agents/ReasonMCP.Agents.csproj" />
   <Project Path="ReasonMCP.Console/ReasonMCP.Console.csproj" />
   <Project Path="ReasonMCP.Enrichment/ReasonMCP.Enrichment.csproj" />
+  <Project Path="ReasonMCP.Enrichment.Tests/ReasonMCP.Enrichment.Tests.csproj" />
   <Project Path="ReasonMCP.Server/ReasonMCP.Server.csproj" />
   <Project Path="ReasonMCP.Core/ReasonMCP.Core.csproj" />
   <Project Path="ReasonMCP.Skills/ReasonMCP.Skills.csproj" />
