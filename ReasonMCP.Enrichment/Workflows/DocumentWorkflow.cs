@@ -3,14 +3,17 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReasonMCP.Core.Configurations;
 using ReasonMCP.Enrichment.Interfaces;
+using ReasonMCP.Enrichment.Strategies;
 
 namespace ReasonMCP.Enrichment.Workflows
 {
     public class DocumentWorkflow
     {
+        private const string TargetStore = "Documents";
+
         private readonly IServiceScopeFactory _scopeFactory;
-        private readonly DocumentScanSettings _settings;
-        private readonly StorageConfigSettings _storageSettings;
+        private readonly IOptionsMonitor<DocumentScanSettings> _options;
+        private readonly IOptionsMonitor<StorageConfigSettings> _storageOptions;
         private readonly ILogger<DocumentWorkflow> _logger;
 
         public DocumentWorkflow(
@@ -21,8 +24,8 @@ namespace ReasonMCP.Enrichment.Workflows
         )
         {
             _scopeFactory = scopeFactory;
-            _settings = options.CurrentValue;
-            _storageSettings = storageOptions.CurrentValue;
+            _options = options;
+            _storageOptions = storageOptions;
             _logger = logger;
         }
 
@@ -30,12 +33,27 @@ namespace ReasonMCP.Enrichment.Workflows
             CancellationToken cancellationToken = default
         )
         {
-            if (!_settings.Enabled)
+            //  Read the live settings each run so config reloads take effect
+            var settings = _options.CurrentValue;
+            var storageSettings = _storageOptions.CurrentValue;
+
+            if (!settings.Enabled)
                 return;
+
+            //  0.  Recover abandoned claims and retry failures from earlier runs
+            using (var prepScope = _scopeFactory.CreateScope())
+            {
+                await IngestionQueuePolicy.PrepareQueueAsync(
+                    prepScope.ServiceProvider.GetRequiredService<IIngestionQueueService>(),
+                    TargetStore,
+                    _logger,
+                    cancellationToken
+                );
+            }
 
             //  1.  Call the service to scan directories
             //  this will also perform upsert to ingestion queue
-            if (_settings.RunFileScan)
+            if (settings.RunFileScan)
             {
                 using var scope = _scopeFactory.CreateScope();
                 var documentScanService = scope
@@ -48,8 +66,10 @@ namespace ReasonMCP.Enrichment.Workflows
                 );
             }
 
-            //  2.  Dequeue next record
-            if (_settings.ProcessFiles)
+            //  2.  Convert every Pending file until the queue is empty
+            //  NOTE:   There is no Documents embedding pass yet. IDocumentsProcessor.IngestDocumentRecordAsync
+            //          exists but nothing calls it, so converted documents wait in 'ConversionComplete'.
+            if (settings.ProcessFiles)
             {
                 using var scope = _scopeFactory.CreateScope();
                 var ingestionQueue = scope
@@ -68,25 +88,23 @@ namespace ReasonMCP.Enrichment.Workflows
                     .ServiceProvider
                     .GetRequiredService<IFileConverterUtility>();
 
-                int filesprocessed = 0;
-                int filesToProcess = await ingestionQueue.GetCountDocumentsIngestedRecordsAsync(
-                    "Documents",
-                    cancellationToken
-                );
+                var filesProcessed = 0;
 
-                while (filesprocessed < filesToProcess)
+                while (!cancellationToken.IsCancellationRequested)
                 {
+                    //  Each claim is atomic; null means nothing is left to convert
                     var fileIngestionRecord = await documentProcessor
                         .GetNextDocumentFileAsync(
                             cancellationToken
                         );
 
+                    if (fileIngestionRecord is null)
+                        break;
+
                     var filePath = fileIngestionRecord.FilePath;
 
                     try
                     {
-                        //  get the strategies to enrich the Document record
-
                         //  Determine file type and what processor to use
                         var strategy = strategies.FirstOrDefault(
                             s => s.CanConvert(
@@ -94,14 +112,22 @@ namespace ReasonMCP.Enrichment.Workflows
                             )
                         );
 
-                        bool convertSuccess;
-                        bool writeConvertedOutput = _settings.WriteConvertedOutput;
+                        if (strategy is null)
+                        {
+                            //  Nothing can convert this type: park it rather than fail and retry it
+                            await ingestionQueue.MarkUnsupportedAsync(
+                                filePath,
+                                $"No converter strategy for '{Path.GetExtension(filePath)}' files (parked)",
+                                cancellationToken
+                            );
+                            continue;
+                        }
 
                         //  perform Enrichment
-                        convertSuccess = await strategy!
+                        var convertSuccess = await strategy
                             .ConvertForIngestionAsync(
                                 filePath,
-                                writeConvertedOutput,
+                                settings.WriteConvertedOutput,
                                 cancellationToken
                             );
 
@@ -109,8 +135,8 @@ namespace ReasonMCP.Enrichment.Workflows
                         if (convertSuccess)
                         {
                             await ingestionQueue.MarkConversionCompleteAsync(
-                                    filePath,
-                                    cancellationToken
+                                filePath,
+                                cancellationToken
                             );
                         }
                         else
@@ -122,20 +148,35 @@ namespace ReasonMCP.Enrichment.Workflows
                             );
                         }
 
-                        //  Clear orginal filees (or not)
-                        if (_storageSettings.ClearOriginalFile)
+                        //  Clear original files (or not)
+                        if (storageSettings.ClearOriginalFile)
                         {
                             await fileConverter.ClearOriginalFile(filePath);
                         }
 
-                        Console.WriteLine(filePath);
-                        filesprocessed++;
+                        filesProcessed++;
+                        _logger.LogDebug("[DOCUMENTS]: Processed {FilePath}", filePath);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        //  Leave the claim in place: the lease reclaims it on the next run
+                        throw;
+                    }
+                    catch (UnsupportedFileTypeException unsupported)
+                    {
+                        //  A converter accepted the file but has no chunker for it (e.g. ".vb")
+                        await ingestionQueue.MarkUnsupportedAsync(
+                            filePath,
+                            unsupported.Message,
+                            cancellationToken
+                        );
                     }
                     catch (Exception whileEx)
                     {
                         _logger.LogError(
-                            $"An error occurred while performing Document ingestion: {whileEx.Message}",
-                            whileEx
+                            whileEx,
+                            "An error occurred during Document ingestion of {FilePath}",
+                            filePath
                         );
 
                         await ingestionQueue.MarkFailedExceptionAsync(
@@ -145,6 +186,8 @@ namespace ReasonMCP.Enrichment.Workflows
                         );
                     }
                 }
+
+                _logger.LogInformation("[DOCUMENTS]: Conversion pass finished: {Count} file(s) processed.", filesProcessed);
             }
         }
     }

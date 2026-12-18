@@ -4,7 +4,7 @@ namespace ReasonMCP.Enrichment.Interfaces
 {
     public interface IReferenceDataProcessor
     {
-        Task<FileIngestionRecord> GetNextReferenceFileAsync(
+        Task<FileIngestionRecord?> GetNextReferenceFileAsync(
             CancellationToken cancellationToken
         );
 

@@ -8,6 +8,12 @@ namespace ReasonMCP.Core.Data
 {
     public class IngestionQueueDbConnectionFactory : IIngestionQueueDbConnectionFactory
     {
+        /// <summary>
+        /// How long a statement waits for another writer's lock before failing with SQLITE_BUSY.
+        /// The Codebase, Document and Reference workflows write to this queue concurrently.
+        /// </summary>
+        private const int BusyTimeoutSeconds = 30;
+
         private readonly string _connectionString;
         private readonly ILogger<IngestionQueueDbConnectionFactory> _logger;
 
@@ -16,42 +22,30 @@ namespace ReasonMCP.Core.Data
             ILogger<IngestionQueueDbConnectionFactory> logger
         )
         {
-            _connectionString = $"Data Source={config.CurrentValue.IngestionQueueDbPath};Cache=Shared;Mode=ReadWriteCreate;";
+            //  No "Cache=Shared": shared-cache mode is discouraged by Microsoft.Data.Sqlite and adds
+            //  table-level locking on top of SQLite's own. WAL (set by the initializer) gives
+            //  concurrent readers alongside a single writer instead.
+            _connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = config.CurrentValue.IngestionQueueDbPath,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                DefaultTimeout = BusyTimeoutSeconds
+            }.ToString();
+
             _logger = logger;
         }
 
         public SqliteConnection CreateConnection()
         {
+            //  The queue is plain SQL in its own database file: it does not need the
+            //  sqlite-vec extension (which was also loaded from a Windows-only path).
             var connection = new SqliteConnection(_connectionString);
-
-            //  1.  Open the connection before loading the extension
             connection.Open();
-            connection.EnableExtensions(true);
 
-            // 1a. Build the absolute path to the native DLL inside the runtimes folder
-            // (If you eventually deploy to Linux/Mac, you can add a quick OS check here,
-            // but for your Windows workstation, this is perfect).
-            string extensionPath = Path.Combine(
-                AppContext.BaseDirectory,
-                "vec0.dll"); // Include the .dll extension for absolute paths!
-
-            //  2.  Load the vector math module into this specific connection
-            try
-            {
-                connection.LoadExtension(extensionPath, "sqlite3_vec_init");
-            }
-            catch (Exception ex1)
-            {
-                try
-                {
-                    connection.LoadExtension(extensionPath, "sqlite3_vec0_init");
-                }
-                catch (Exception ex2)
-                {
-                    _logger.LogCritical(ex2, "Failed to load sqlite-vec extension into connection.");
-                    throw new InvalidOperationException("Vector DB extension failed to load.", ex2);
-                }
-            }
+            //  busy_timeout is per connection: wait for a competing writer instead of failing at once
+            using var pragma = connection.CreateCommand();
+            pragma.CommandText = $"PRAGMA busy_timeout = {BusyTimeoutSeconds * 1000};";
+            pragma.ExecuteNonQuery();
 
             return connection;
         }
