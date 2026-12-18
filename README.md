@@ -33,6 +33,7 @@ It is an ASP.NET Core server that runs on your own machine. It indexes your code
 | --- | --- |
 | `ReasonMCP.Server` | ASP.NET Core host: MCP endpoint, HTTP API and background workers |
 | `ReasonMCP.Core` | Settings, data access, security and AI service registration |
+| `ReasonMCP.Core.Tests` | Tests for the folder sandbox |
 | `ReasonMCP.Enrichment` | Scanning, text extraction, chunking, embedding and the ingestion queue |
 | `ReasonMCP.Enrichment.Tests` | Tests for the ingestion pipeline |
 | `ReasonMCP.Agents` | Agents, their strategies and their tools |

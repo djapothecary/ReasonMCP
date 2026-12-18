@@ -26,16 +26,7 @@ namespace ReasonMCP.Core.Services
             //  An empty/missing list in JSON binds to null: treat it as "nothing allowed"
             var allowedRoots = _settings.CurrentValue.AllowedRootDirectories ?? [];
 
-            //  1.  Resolve any "sneaky" directories (e.g. C:\Source\...\Windows\System32)
-            string fullPath = Path.GetFullPath(requestedPath);
-
-            //  2.  Ensure it starts with one of the allowed roots
-            return allowedRoots.Any(
-                root => fullPath.StartsWith(
-                    root,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            );
+            return allowedRoots.Any(root => IsSameOrInside(root, requestedPath));
         }
 
         public async Task<bool> IsAgentAllowedForWriteHereAsync(
@@ -61,16 +52,31 @@ namespace ReasonMCP.Core.Services
                 .Permissions?
                 .AllowedWorkingDirectories ?? [];
 
-            //  3.  Get the full system path incase the agent tries to be sneaky
-            // Check the path against allowed directories with out using any concatonation
-            var fullPath = Path.GetFullPath(absolutePath);
+            return allowedWorkingDirectories.Any(directory => IsSameOrInside(directory, absolutePath));
+        }
 
-            return allowedWorkingDirectories.Any(
-                workingDirs => fullPath.StartsWith(
-                    workingDirs,
-                    StringComparison.OrdinalIgnoreCase
-                )
+        /// <summary>
+        /// True when <paramref name="requestedPath"/> is <paramref name="allowedDirectory"/> or inside it.
+        /// A plain prefix check is not enough: "C:\Source\App" is also a prefix of "C:\Source\AppSecrets".
+        /// Links are not followed, so a junction inside an allowed folder can still lead out of it.
+        /// </summary>
+        private static bool IsSameOrInside(string allowedDirectory, string requestedPath)
+        {
+            //  A blank or relative entry is a configuration mistake: grant nothing rather than everything
+            if (string.IsNullOrWhiteSpace(requestedPath) || !Path.IsPathFullyQualified(allowedDirectory ?? string.Empty))
+            {
+                return false;
+            }
+
+            //  GetFullPath resolves any "sneaky" segments (e.g. C:\Source\..\Windows\System32).
+            //  Ending both paths with a separator makes the prefix match whole folder names only.
+            return WithTrailingSeparator(Path.GetFullPath(requestedPath)).StartsWith(
+                WithTrailingSeparator(Path.GetFullPath(allowedDirectory!)),
+                StringComparison.OrdinalIgnoreCase
             );
         }
+
+        private static string WithTrailingSeparator(string path) =>
+            Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
     }
 }
