@@ -48,13 +48,31 @@ namespace ReasonMCP.Skills.Tools
         [Description("Loads the exact technical instructions and best practices for a specific skill into your context window.")]
         public async Task<string> LoadSpecificSkillAsync(
             [Description("The category name")] string categoryName,
-            [Description("The specific skill name (without the ,md extension)")] string skillName,
+            [Description("The specific skill name (e.g. 'csharp-scripts')")] string skillName,
             CancellationToken cancellationToken
         )
         {
             return await _skillLibraryService.GetSpecificSkillContentAsync(
                 categoryName,
                 skillName,
+                cancellationToken
+            );
+        }
+
+        [McpServerTool(Name = "load_skill_file")]
+        [KernelFunction("load_skill_file")]
+        [Description("Loads one of the supporting files listed at the end of a loaded skill.")]
+        public async Task<string> LoadSkillFileAsync(
+            [Description("The category name")] string categoryName,
+            [Description("The specific skill name")] string skillName,
+            [Description("The file exactly as the skill lists it (e.g. 'references/diagnostics.md')")] string filePath,
+            CancellationToken cancellationToken
+        )
+        {
+            return await _skillLibraryService.GetSkillFileAsync(
+                categoryName,
+                skillName,
+                filePath,
                 cancellationToken
             );
         }

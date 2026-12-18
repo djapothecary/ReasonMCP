@@ -38,6 +38,7 @@ It is an ASP.NET Core server that runs on your own machine. It indexes your code
 | `ReasonMCP.Enrichment.Tests` | Tests for the ingestion pipeline |
 | `ReasonMCP.Agents` | Agents, their strategies and their tools |
 | `ReasonMCP.Skills` | Tools for browsing a library of .NET skills |
+| `ReasonMCP.Skills.Tests` | Tests for the skill library |
 | `ReasonMCP.Console` | Console host |
 | `reason-vscode` | VS Code extension (TypeScript, as VS Code requires) with chat participants for the agents |
 
