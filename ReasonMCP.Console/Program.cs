@@ -30,20 +30,8 @@ AnsiConsole.MarkupLine($"{NeuralStyle.Success} [bold]VEC0_STABLE:[/]{NeuralStyle
 
 var builder = Host.CreateApplicationBuilder(args);
 
-builder.Configuration.SetBasePath(@"C:\Source\ReasonMCP\ReasonMCP.Core\SharedConfigurations")
-    .AddJsonFile("agentTaskWorkerSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("chatSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("codebaseScanSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("documentScanSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("escapeHatchSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("fileSystemSecuritySettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("gatewaySettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("playbookSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("referenceScanSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("skillSettings.json", optional: true, reloadOnChange: true)
-    .AddJsonFile("storageConfigSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("testingSettings.json", optional: false, reloadOnChange: true)
-    .Build();
+//  Finds the settings folder: see SharedSettingsFiles for the search order
+builder.Configuration.AddSharedSettingsFiles();
 
 builder.Services.Configure<AgentTaskWorkerSettings>(builder.Configuration.GetSection("AgentTaskWorkerSettings"));
 builder.Services.Configure<ChatSettings>(builder.Configuration.GetSection("ChatSettings"));

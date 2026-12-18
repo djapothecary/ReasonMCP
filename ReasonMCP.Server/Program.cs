@@ -26,20 +26,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://127.0.0.1:5000");
 // builder.WebHost.UseUrls("http://127.0.0.1:11434");
 
-builder.Configuration.SetBasePath(@"C:\Source\ReasonMCP\ReasonMCP.Core\SharedConfigurations")
-    .AddJsonFile("agentTaskWorkerSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("chatSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("codebaseScanSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("documentScanSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("escapeHatchSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("fileSystemSecuritySettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("gatewaySettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("playbookSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("referenceScanSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("skillSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("storageConfigSettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile("testingSettings.json", optional: false, reloadOnChange: true)
-    .Build();
+//  Finds the settings folder: see SharedSettingsFiles for the search order
+builder.Configuration.AddSharedSettingsFiles();
 
 builder.Services.Configure<AgentTaskWorkerSettings>(builder.Configuration.GetSection("AgentTaskWorkerSettings"));
 builder.Services.Configure<ChatSettings>(builder.Configuration.GetSection("ChatSettings"));

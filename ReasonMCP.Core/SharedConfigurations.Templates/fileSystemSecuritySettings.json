@@ -1,0 +1,8 @@
+{
+  "FileSystemSecuritySettings": {
+    "Enabled": true,
+    "AllowedRootDirectories": [
+      "{SettingsDir}\\..\\.."
+    ]
+  }
+}

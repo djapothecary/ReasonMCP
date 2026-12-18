@@ -1,0 +1,7 @@
+{
+  "TestingSettings": {
+    "Enabled": false,
+    "DebugOutput": false,
+    "EnableEnrichment": true
+  }
+}
