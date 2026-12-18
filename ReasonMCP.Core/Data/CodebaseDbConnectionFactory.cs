@@ -16,7 +16,7 @@ namespace ReasonMCP.Core.Data
             ILogger<CodebaseDbConnectionFactory> logger
         )
         {
-            _connectionString = $"Data Source={config.CurrentValue.CodebaseDbPath};Mode=ReadWriteCreate;";
+            _connectionString = $"Data Source={SqliteFileLocation.EnsureDirectoryFor(config.CurrentValue.CodebaseDbPath)};Mode=ReadWriteCreate;";
             _logger = logger;
         }
 
