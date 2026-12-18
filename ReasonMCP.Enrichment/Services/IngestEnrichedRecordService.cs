@@ -13,17 +13,21 @@ namespace ReasonMCP.Enrichment.Services
         private readonly IIngestionQueueService _ingestionQueue;
         private readonly ILogger<IngestEnrichedRecordsService> _logger;
 
+        //  Take the per-store collections, each bound to its own database file
+        //  (see the Add*VectorStore extensions). A plain VectorStore is registered three times,
+        //  so it resolves to whichever store was added last: asking it for "Documents" or
+        //  "Reference" would write those records into codebase.db.
         public IngestEnrichedRecordsService(
-            VectorStore codebaseVectorStore,
-            VectorStore documentVectorStore,
-            VectorStore referenceVectorStore,
+            VectorStoreCollection<string, CodebaseVectorModel> codebaseCollection,
+            VectorStoreCollection<string, DocumentVectorModel> documentCollection,
+            VectorStoreCollection<string, ReferenceVectorModel> referenceCollection,
             IIngestionQueueService ingestionQueue,
             ILogger<IngestEnrichedRecordsService> logger
         )
         {
-            _codebaseCollection = codebaseVectorStore.GetCollection<string, CodebaseVectorModel>("Codebase");
-            _documentCollection = documentVectorStore.GetCollection<string, DocumentVectorModel>("Documents");
-            _referenfceCollection = referenceVectorStore.GetCollection<string, ReferenceVectorModel>("Reference");
+            _codebaseCollection = codebaseCollection;
+            _documentCollection = documentCollection;
+            _referenfceCollection = referenceCollection;
             _ingestionQueue = ingestionQueue;
             _logger = logger;
         }
@@ -85,9 +89,58 @@ namespace ReasonMCP.Enrichment.Services
         )
         {
             await _codebaseCollection.EnsureCollectionExistsAsync(cancellationToken);
+            return await DeleteByFilePathAsync(
+                _codebaseCollection,
+                r => r.FilePath == filePath,
+                r => r.Id,
+                cancellationToken
+            );
+        }
 
-            //  FilePath is indexed, so this is a cheap lookup even on a large store.
-            //  Page through the keys: a large file can have more chunks than one page.
+        public async Task<int> ReplaceDocumentFileRecordsAsync(
+            string filePath,
+            IReadOnlyList<DocumentVectorModel> records,
+            CancellationToken cancellationToken = default
+        )
+        {
+            await _documentCollection.EnsureCollectionExistsAsync(cancellationToken);
+
+            var removed = await DeleteDocumentFileRecordsAsync(filePath, cancellationToken);
+
+            if (records.Count > 0)
+            {
+                await _documentCollection.UpsertAsync(records, cancellationToken);
+            }
+
+            return removed;
+        }
+
+        public async Task<int> DeleteDocumentFileRecordsAsync(
+            string filePath,
+            CancellationToken cancellationToken = default
+        )
+        {
+            await _documentCollection.EnsureCollectionExistsAsync(cancellationToken);
+            return await DeleteByFilePathAsync(
+                _documentCollection,
+                r => r.FilePath == filePath,
+                r => r.Id,
+                cancellationToken
+            );
+        }
+
+        /// <summary>
+        /// Deletes every record matching <paramref name="filter"/>, a page of keys at a time
+        /// (a large file can have more chunks than one page). FilePath is indexed, so this is cheap.
+        /// </summary>
+        private static async Task<int> DeleteByFilePathAsync<TRecord>(
+            VectorStoreCollection<string, TRecord> collection,
+            System.Linq.Expressions.Expression<Func<TRecord, bool>> filter,
+            Func<TRecord, string> keyOf,
+            CancellationToken cancellationToken
+        )
+            where TRecord : class
+        {
             const int PageSize = 500;
             var removed = 0;
 
@@ -95,12 +148,9 @@ namespace ReasonMCP.Enrichment.Services
             {
                 var keys = new List<string>(PageSize);
 
-                await foreach (var existing in _codebaseCollection.GetAsync(
-                    r => r.FilePath == filePath,
-                    PageSize,
-                    cancellationToken: cancellationToken))
+                await foreach (var existing in collection.GetAsync(filter, PageSize, cancellationToken: cancellationToken))
                 {
-                    keys.Add(existing.Id);
+                    keys.Add(keyOf(existing));
                 }
 
                 if (keys.Count == 0)
@@ -108,7 +158,7 @@ namespace ReasonMCP.Enrichment.Services
                     return removed;
                 }
 
-                await _codebaseCollection.DeleteAsync(keys, cancellationToken);
+                await collection.DeleteAsync(keys, cancellationToken);
                 removed += keys.Count;
             }
         }

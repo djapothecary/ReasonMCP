@@ -6,8 +6,26 @@ using ReasonMCP.Enrichment.Interfaces;
 
 namespace ReasonMCP.Enrichment.Services
 {
+    /// <summary>
+    /// Finds the documents to ingest, using documentScanSettings.json:
+    /// every folder under each root (or only the listed SubDirectories), minus ExcludedDirectories
+    /// (paths relative to the root, e.g. "\DotNetDocs") and any folder named in ExcludedDirectoryNames
+    /// (e.g. the Markdowns\ and Temp\ folders the old pipeline wrote next to the source files).
+    /// </summary>
     public class DocumentScanService : IDocumentScanService
     {
+        private const string TargetStore = "Documents";
+
+        //  Queue rows are written in batches of this size, one transaction each
+        private const int QueueBatchSize = 500;
+
+        private static readonly EnumerationOptions TopLevelOnly = new()
+        {
+            RecurseSubdirectories = false,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System
+        };
+
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly IOptionsMonitor<DocumentScanSettings> _settings;
         private readonly ILogger<DocumentScanService> _logger;
@@ -23,170 +41,135 @@ namespace ReasonMCP.Enrichment.Services
             _logger = logger;
         }
 
-        /// <summary>
-        /// Scans Reference data locations based on Settings in
-        /// referenceScanSettings.json
-        /// </summary>
-        /// <param name="cancellationToken"></param>
-        /// <returns></returns>
         public async Task ScanDocumentsAsync(
             CancellationToken cancellationToken = default
         )
         {
-            foreach (var rootDirectory in _settings.CurrentValue.RootDirectories)
-            {
-                var rootDirInfo = new DirectoryInfo(rootDirectory);
-                IEnumerable<DirectoryInfo> directoriesToScan;
-
-                if (_settings.CurrentValue.SubDirectories.Count > 0)
-                {
-                    var dirList = new List<DirectoryInfo>();
-                    foreach (var subDir in _settings.CurrentValue.SubDirectories)
-                    {
-                        //  Using Path.Combine for robustness, assuming subDir is relative to rootDirectory
-                        var fullPath = Path.Combine(rootDirectory, subDir);
-                        if (Directory.Exists(fullPath))
-                        {
-                            dirList.Add(new DirectoryInfo(fullPath));
-                        }
-                    }
-                    directoriesToScan = dirList;
-                }
-                else
-                {
-                    directoriesToScan = rootDirInfo.EnumerateDirectories(
-                        "*",
-                        SearchOption.AllDirectories
-                    );
-                }
-
-                foreach (var dir in directoriesToScan)
-                {
-                    _logger.LogTrace($"Processing Documents directory: {dir.FullName}");
-                    await ProcessDirectoryRecursivelyAsync(
-                        dir,
-                        cancellationToken
-                    );
-                }
-            }
-        }
-
-        /// <summary>
-        /// Recursively process all Directories and Subdirectories
-        /// files and directories/subdirectories are filtered based on
-        /// settings in referenceScanSettings.json
-        /// </summary>
-        /// <param name="directory"></param>
-        /// <param name="cancellationToken"></param>
-        /// <returns></returns>
-        public async Task ProcessDirectoryRecursivelyAsync(
-            DirectoryInfo directory,
-            CancellationToken cancellationToken = default
-        )
-        {
-            var subDirectories = GetIncludedFilteredDirectoriesList(directory);
-
-            if (subDirectories == null || !subDirectories.Any())
-                return;
+            var settings = _settings.CurrentValue;
 
             using var scope = _scopeFactory.CreateScope();
-            var dapperIngestionQueue = scope
-                .ServiceProvider
-                .GetRequiredService<DapperIngestionQueueService>();
+            var queue = scope.ServiceProvider.GetRequiredService<IIngestionQueueService>();
 
-            foreach (var subDirectory in subDirectories)
+            var allowedExtensions = new HashSet<string>(settings.AllReferenceExtensions, StringComparer.OrdinalIgnoreCase);
+            var excludedNames = new HashSet<string>(settings.ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
+            var excludedFileParts = settings.ExcludeFilesContaining ?? [];
+
+            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var batch = new List<(string FilePath, DateTime LastModified)>(QueueBatchSize);
+            var complete = true;
+
+            foreach (var root in settings.RootDirectories)
             {
-                _logger.LogTrace($"Processing Documents directory: {subDirectory}");
-
-                var files = GetIncludedFilteredFilesList(subDirectory);
-                if (files.Count > 0)
+                if (!Directory.Exists(root))
                 {
-                    //  Add files to IngestionQueue
-                    foreach (var file in files)
-                    {
-                        await dapperIngestionQueue.UpsertToQueueAsync(
-                            file.FullName,
-                            "Documents",
-                            file.LastWriteTimeUtc,
-                            cancellationToken
-                        );
+                    //  e.g. the USB drive is not connected. Never treat that as "all its files were deleted".
+                    _logger.LogWarning("[DOCUMENTS]: Root folder {Root} not found; skipping it and the clean-up of removed files.", root);
+                    complete = false;
+                    continue;
+                }
 
-                        Console.WriteLine(file.FullName);
+                var excludedPaths = new HashSet<string>(
+                    settings.ExcludedDirectories.Select(e => NormalizeDirectory(ResolveUnderRoot(root, e))),
+                    StringComparer.OrdinalIgnoreCase
+                );
+
+                var starts = settings.SubDirectories.Count > 0
+                    ? settings.SubDirectories.Select(s => ResolveUnderRoot(root, s)).Where(Directory.Exists)
+                    : [root];
+
+                foreach (var start in starts)
+                {
+                    var pending = new Stack<DirectoryInfo>();
+                    pending.Push(new DirectoryInfo(start));
+
+                    while (pending.Count > 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var directory = pending.Pop();
+
+                        try
+                        {
+                            foreach (var file in directory.EnumerateFiles("*", TopLevelOnly))
+                            {
+                                if (!allowedExtensions.Contains(file.Extension))
+                                    continue;
+
+                                if (excludedFileParts.Any(part => file.Name.Contains(part, StringComparison.OrdinalIgnoreCase)))
+                                    continue;
+
+                                if (!found.Add(file.FullName))
+                                    continue;
+
+                                batch.Add((file.FullName, file.LastWriteTimeUtc));
+                                if (batch.Count >= QueueBatchSize)
+                                {
+                                    await queue.UpsertManyToQueueAsync(batch, TargetStore, cancellationToken);
+                                    batch.Clear();
+                                }
+                            }
+
+                            foreach (var child in directory.EnumerateDirectories("*", TopLevelOnly))
+                            {
+                                if (excludedNames.Contains(child.Name) || excludedPaths.Contains(NormalizeDirectory(child.FullName)))
+                                    continue;
+
+                                pending.Push(child);
+                            }
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            _logger.LogWarning(ex, "[DOCUMENTS]: Could not read {Directory}; skipping it.", directory.FullName);
+                            complete = false;
+                        }
                     }
                 }
             }
+
+            await queue.UpsertManyToQueueAsync(batch, TargetStore, cancellationToken);
+            _logger.LogInformation("[DOCUMENTS]: Scan found {Count} document(s).", found.Count);
+
+            if (complete)
+            {
+                await RemoveVanishedDocumentsAsync(scope.ServiceProvider, queue, found, cancellationToken);
+            }
         }
 
         /// <summary>
-        /// Filters out directories based on ExcludedDirectories setting in
-        /// referenceScanSettings.json
+        /// Drops queue rows, and their stored chunks, for documents that were deleted, moved or are now excluded.
+        /// Only runs after a scan that reached every root and folder.
         /// </summary>
-        /// <param name="directoryPath"></param>
-        /// <returns></returns>
-        private IEnumerable<DirectoryInfo> GetIncludedFilteredDirectoriesList(
-            DirectoryInfo directoryPath
+        private async Task RemoveVanishedDocumentsAsync(
+            IServiceProvider services,
+            IIngestionQueueService queue,
+            IReadOnlySet<string> found,
+            CancellationToken cancellationToken
         )
         {
-            var excludedList = new List<string>();
-            foreach (var exclude in _settings.CurrentValue.ExcludedDirectories)
+            var removed = await queue.RemoveMissingFromQueueAsync(TargetStore, found, cancellationToken);
+            if (removed.Count == 0)
+                return;
+
+            var records = services.GetRequiredService<IIngestEnrichedRecordsService>();
+            var chunks = 0;
+            foreach (var path in removed)
             {
-                excludedList.Add(directoryPath + exclude);
+                chunks += await records.DeleteDocumentFileRecordsAsync(path, cancellationToken);
             }
 
-            //  Build a list of the Excluded directories using the "parent path"
-            var documentsDirectoriesEnum = directoryPath
-                .EnumerateDirectories(
-                    "*",
-                    SearchOption.TopDirectoryOnly
-                )
-                .Where(item => !excludedList.Contains(
-                    item.FullName,
-                    StringComparer.OrdinalIgnoreCase)
-                ) ?? null;
-
-            return documentsDirectoriesEnum!;
-        }
-
-        /// <summary>
-        /// Filters out (excludes) files by file extension setting in
-        /// referenceScanSettings.json
-        /// </summary>
-        /// <param name="directoryPath"></param>
-        /// <returns></returns>
-        private List<FileInfo> GetIncludedFilteredFilesList(
-            DirectoryInfo directoryPath
-        )
-        {
-            // 1. Optimize lookup and fix case-sensitivity (".JSON" vs ".json")
-            // Using a HashSet makes the lookup O(1) instead of O(N), which matters for thousands of files.
-            var allowedExtensions = new HashSet<string>(
-                _settings.CurrentValue.AllReferenceExtensions,
-                StringComparer.OrdinalIgnoreCase
+            _logger.LogInformation(
+                "[DOCUMENTS]: Removed {Files} file(s) that are no longer in the scanned folders ({Chunks} stored chunk(s)).",
+                removed.Count,
+                chunks
             );
-
-            //  2.  Safely grab the new exclusion list (assuming it is named ExcludedFileNames)
-            var excludedNames = _settings
-                .CurrentValue
-                .ExcludeFilesContaining ?? new List<string>();
-
-            //  3.  Chain the filters for maximum readability and single-pass execution
-            var filteredFiles = directoryPath.EnumerateFiles(
-                    "*.*",
-                    SearchOption.TopDirectoryOnly
-                )
-                //  Rule 1: Must be allowed extension
-                .Where(f => allowedExtensions.Contains(f.Extension))
-                //  Rule 2: Must NOT contain any of the excluded strings in its file name
-                .Where(f => !excludedNames.Any(exclusion =>
-                    f.Name.Contains(
-                        exclusion,
-                        StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                )
-                .ToList();
-
-            return filteredFiles;
         }
+
+        //  Settings write paths relative to the root with a leading separator (e.g. "\DotNetDocs")
+        private static string ResolveUnderRoot(string root, string path) =>
+            Path.IsPathFullyQualified(path)
+                ? path
+                : Path.Combine(root, path.TrimStart('\\', '/'));
+
+        private static string NormalizeDirectory(string path) =>
+            Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 }

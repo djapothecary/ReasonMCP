@@ -34,6 +34,8 @@ namespace ReasonMCP.Enrichment.Extensions
             builder.Services.AddTransient<IIngestionQueueService, DapperIngestionQueueService>();
             builder.Services.AddSingleton<IDocumentsProcessor, DocumentsProcessor>();
             builder.Services.AddSingleton<IDocumentScanService, DocumentScanService>();
+            builder.Services.AddScoped<IDocumentRecordIngestionService, DocumentRecordIngestionService>();
+            builder.Services.AddTransient<IDocumentTextExtractor, DocumentTextExtractor>();
             builder.Services.AddSingleton<IIngestEnrichedRecordsService, IngestEnrichedRecordsService>();
             builder.Services.AddSingleton<IReferenceDataScanService, ReferenceDataScanService>();
             builder.Services.AddSingleton<IReferenceDataProcessor, ReferenceDataProcessor>();
