@@ -1,0 +1,62 @@
+{
+  "CodebaseScanSettings": {
+    "Enabled": false,
+    "BatchSize": 10,
+    "RunFileScan": true,
+    "ProcessFiles": true,
+    "GenerateEmbeddings": true,
+    "WriteConvertedOutput": false,
+    "RootDirectories": [],
+    "SubDirectories": [],
+    "ExcludedDirectories": [
+      "\\bin",
+      "\\obj",
+      "\\.git",
+      "\\.vs",
+      "\\.vscode",
+      "\\node_modules",
+      "\\dist",
+      "\\packages",
+      "\\TestResults"
+    ],
+    "ExcludeFilesContaining": [
+      "package-lock.json",
+      "yarn.lock",
+      ".min.js",
+      ".min.css",
+      "swagger.json"
+    ],
+    "CSharpExtensions": [
+      ".cs"
+    ],
+    "TypeScriptExtensions": [
+      ".js",
+      ".jsx",
+      ".ts",
+      ".tsx"
+    ],
+    "SourceCodeExtensions": [
+      ".cs",
+      ".js",
+      ".jsx",
+      ".ts",
+      ".tsx"
+    ],
+    "MarkupExtensions": [
+      ".cshtml",
+      ".razor",
+      ".html",
+      ".css"
+    ],
+    "ConfigExtensions": [
+      ".json",
+      ".xml",
+      ".yaml",
+      ".yml",
+      ".csproj"
+    ],
+    "SqlExtensions": [
+      ".sql"
+    ]
+  }
+}

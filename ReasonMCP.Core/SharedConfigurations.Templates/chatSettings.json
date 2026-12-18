@@ -1,0 +1,77 @@
+{
+  "ChatSettings": {
+    "RootDirectory": "{SettingsDir}\\..\\..\\ReasonData",
+    "FileExtension": ".jsonl",
+    "ChatHistoryDirectory": "\\ChatHistory",
+    "ChatSummarizationThreshold": 10,
+    "SummaryDirectoryPath": "\\Summaries",
+    "EnablePromptLogging": false,
+    "PromptLogPath": "\\PromptLogs\\userPrompts",
+    "Agents": {
+      "bella": {
+        "HistoryDirectory": "\\BellaHistory",
+        "HistoryFilename": "\\masterBellaHistory",
+        "CurrentContextFilename": "\\bellaContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "bella",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\bella.yaml"
+      },
+      "dozer": {
+        "HistoryDirectory": "\\DozerHistory",
+        "HistoryFilename": "\\masterDozerHistory",
+        "CurrentContextFilename": "\\dozerContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "dozer",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\dozer.yaml"
+      },
+      "glados": {
+        "HistoryDirectory": "\\GladosHistory",
+        "HistoryFilename": "\\masterGladosHistory",
+        "CurrentContextFilename": "\\gladosContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "glados",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\glados.yaml"
+      },
+      "mozzie": {
+        "HistoryDirectory": "\\MozzieHistory",
+        "HistoryFilename": "\\masterMozzieHistory",
+        "CurrentContextFilename": "\\mozzieContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "mozzie",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\mozzie.yaml"
+      },
+      "reason": {
+        "HistoryDirectory": "\\ReasonHistory",
+        "HistoryFilename": "\\masterReasonHistory",
+        "CurrentContextFilename": "\\reasonContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "reason",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\reason.yaml"
+      },
+      "mnemosyne": {
+        "HistoryDirectory": "\\MnemosyneHistory",
+        "HistoryFilename": "\\masterMnemosyneHistory",
+        "CurrentContextFilename": "\\mnemosyneContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "mnemosyne",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\mnemosyne.yaml"
+      },
+      "seraph": {
+        "HistoryDirectory": "\\SeraphHistory",
+        "HistoryFilename": "\\masterSeraphHistory",
+        "CurrentContextFilename": "\\seraphContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "seraph",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\seraph.yaml"
+      },
+      "tank": {
+        "HistoryDirectory": "\\TankHistory",
+        "HistoryFilename": "\\masterTankHistory",
+        "CurrentContextFilename": "\\tankContext",
+        "SummarizationThreshold": 10,
+        "ParticipantId": "tank",
+        "AgentProfilePath": "{SettingsDir}\\..\\..\\.reason\\agents\\tank.yaml"
+      }
+    }
+  }
+}

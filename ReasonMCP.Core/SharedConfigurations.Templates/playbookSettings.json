@@ -1,0 +1,10 @@
+{
+  "PlaybookSettings": {
+    "RootDirectory": "{SettingsDir}\\..\\..\\ReasonData",
+    "FileExtension": ".jsonl",
+    "PlaybookHistoryDirectory": "\\PlaybookHistory",
+    "DotReasonDirectory": ".reason",
+    "ReasonMCPRootDirectory": "{SettingsDir}\\..\\..\\",
+    "PlaybooksDirectory": "\\playbooks"
+  }
+}

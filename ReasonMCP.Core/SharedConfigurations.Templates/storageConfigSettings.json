@@ -1,0 +1,16 @@
+{
+  "StorageConfigSettings": {
+    "CodebaseRootDirectories": [],
+    "DocumentsBaseRootDirectories": [],
+    "ReferenceBaseRootDirectories": [],
+    "CodebaseDbPath": "{SettingsDir}\\..\\..\\ReasonData\\VectorDb\\codebase.db",
+    "DocumentsDbPath": "{SettingsDir}\\..\\..\\ReasonData\\VectorDb\\documents.db",
+    "IngestionQueueDbPath": "{SettingsDir}\\..\\..\\ReasonData\\VectorDb\\ingestionQueue.db",
+    "ReferenceDbPath": "{SettingsDir}\\..\\..\\ReasonData\\VectorDb\\reference.db",
+    "NewsLettersPath": "\\Newsletters",
+    "ADRsPath": "\\ADRs",
+    "GeneralPath": "\\General",
+    "DotNetDocs": "\\DotnetDocs",
+    "ClearOriginalFile": false
+  }
+}
