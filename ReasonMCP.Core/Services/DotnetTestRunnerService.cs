@@ -20,6 +20,9 @@ namespace ReasonMCP.Core.Services
     /// </summary>
     public partial class DotnetTestRunnerService : ITestRunnerService
     {
+        /// <summary>Tells a model what to do after a failure. Not meant for people.</summary>
+        public const string ReadResultsHint = "Use 'read_test_results' for the stack traces.";
+
         private const int MaxListed = 10;
         private const int MaxDetailLength = 1500;
 
@@ -43,13 +46,50 @@ namespace ReasonMCP.Core.Services
 
         protected virtual TimeSpan Timeout => TimeSpan.FromMinutes(10);
 
+        public IReadOnlyList<string> FindTestProjects()
+        {
+            var options = new EnumerationOptions { IgnoreInaccessible = true };
+            var found = new List<string>();
+
+            foreach (var root in (_settings.CurrentValue.TestDirectories ?? []).Where(Directory.Exists))
+            {
+                found.AddRange(Directory.EnumerateFiles(root, "*", options).Where(IsSolution));
+
+                var folders = new Stack<string>([root]);
+                while (folders.TryPop(out var folder))
+                {
+                    found.AddRange(Directory.EnumerateFiles(folder, "*proj", options).Where(IsTestProject));
+
+                    foreach (var child in Directory.EnumerateDirectories(folder, "*", options).Where(MayHoldProjects))
+                        folders.Push(child);
+                }
+            }
+
+            return found.Select(Path.GetFullPath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            static bool IsSolution(string path) => Path.GetExtension(path).ToLowerInvariant() is ".sln" or ".slnx";
+
+            static bool IsTestProject(string path) =>
+                ProjectExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
+                && File.ReadAllText(path).Contains("Microsoft.NET.Test.Sdk", StringComparison.OrdinalIgnoreCase);
+
+            //  Folders such as .git and .reason hold no projects of this code base
+            static bool MayHoldProjects(string path) =>
+                Path.GetFileName(path) is var name
+                && !name.StartsWith('.')
+                && name.ToLowerInvariant() is not ("bin" or "obj" or "node_modules");
+        }
+
         public async Task<string> RunTestsAsync(
             string path,
             string? filter = null,
             CancellationToken cancellationToken = default
         )
         {
-            if (CheckPath(path) is { } pathError)
+            if (FindProject(ref path) is { } pathError)
                 return pathError;
 
             filter = string.IsNullOrWhiteSpace(filter) ? null : filter.Trim();
@@ -98,7 +138,7 @@ namespace ReasonMCP.Core.Services
             CancellationToken cancellationToken = default
         )
         {
-            if (CheckPath(path) is { } pathError)
+            if (FindProject(ref path) is { } pathError)
                 return Task.FromResult(pathError);
 
             if (_oneRun.CurrentCount == 0)
@@ -156,6 +196,43 @@ namespace ReasonMCP.Core.Services
                 process.Kill(entireProcessTree: true);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Turns a name such as "Core tests" into the path of the project it means, then checks the path.
+        /// Returns an error message, or null when the path may be used.
+        /// </summary>
+        private string? FindProject(ref string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || Path.IsPathFullyQualified(path) || _settings.CurrentValue.TestDirectories is not { Count: > 0 })
+                return CheckPath(path);
+
+            var projects = FindTestProjects();
+            var wanted = NameKey(Path.GetFileName(path.Trim()));
+
+            var matches = projects.Where(project => NameKey(Path.GetFileName(project)) == wanted).ToList();
+            if (matches.Count == 0 && wanted.Length > 0)
+                matches = projects.Where(project => NameKey(Path.GetFileName(project)).Contains(wanted)).ToList();
+
+            if (matches.Count != 1)
+            {
+                return $"[ERROR]: '{path}' {(matches.Count == 0 ? "does not match a test project" : "matches more than one test project")}. " +
+                    $"Use one of these names: {string.Join(", ", projects.Select(Path.GetFileName))}";
+            }
+
+            path = matches[0];
+            return CheckPath(path);
+        }
+
+        /// <summary>"ReasonMCP.Core.Tests.csproj", "reasonmcp core" and "ReasonMCP.Core.Tests" all give "reasonmcpcore"</summary>
+        private static string NameKey(string name)
+        {
+            if (ProjectExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase))
+                name = Path.GetFileNameWithoutExtension(name);
+
+            return string.Concat(NameWord().Matches(name)
+                .Select(word => word.Value.ToLowerInvariant())
+                .Where(word => word is not ("the" or "test" or "tests" or "unit" or "project" or "solution")));
         }
 
         private string? CheckPath(string path)
@@ -289,7 +366,7 @@ namespace ReasonMCP.Core.Services
                 }
 
                 AppendMore(text, failed.Count);
-                return text.Append("Use 'read_test_results' for the stack traces.").ToString();
+                return text.Append(ReadResultsHint).ToString();
             }
 
             if (exitCode != 0)
@@ -344,6 +421,9 @@ namespace ReasonMCP.Core.Services
         //  The filter becomes part of an MSBuild property. Leave out ; % $ and @, which mean something there.
         [GeneratedRegex(@"\A[\w.=!~&|(),+` ""-]{1,300}\z")]
         private static partial Regex SafeFilter();
+
+        [GeneratedRegex("[A-Za-z0-9]+")]
+        private static partial Regex NameWord();
 
         [GeneratedRegex(@"\berror\s+[A-Z]+\d+\s*:|^error\s*:|\[FATAL ERROR\]|Test Run Aborted", RegexOptions.IgnoreCase)]
         private static partial Regex ErrorLine();

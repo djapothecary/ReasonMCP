@@ -138,11 +138,58 @@ public sealed class DotnetTestRunnerServiceTests : IDisposable
         Assert.Contains("run_unit_tests", await Runner(0, "").ReadLastResultsAsync(_project));
     }
 
-    private string AddFile(string path)
+    [Theory]
+    [InlineData("My.Core.Tests", "My.Core.Tests.csproj")]
+    [InlineData("my.core.tests.csproj", "My.Core.Tests.csproj")]
+    [InlineData("the Core tests", "My.Core.Tests.csproj")]
+    [InlineData("data/My.Data.Tests.csproj", "My.Data.Tests.csproj")]
+    [InlineData("My", "My.slnx")]
+    [InlineData("My.slnx", "My.slnx")]
+    public async Task A_project_can_be_given_by_name(string name, string expected)
+    {
+        AddNamedProjects();
+        var runner = Runner(0, Passed);
+
+        Assert.StartsWith("ALL TESTS PASSED", await runner.RunTestsAsync(name));
+        Assert.Equal(expected, Path.GetFileName(runner.Started!.ArgumentList[1]));
+        Assert.StartsWith("Results from", await runner.ReadLastResultsAsync(name));
+    }
+
+    [Theory]
+    [InlineData("Engine", "does not match")]
+    [InlineData("Other", "does not match")]
+    [InlineData("m", "more than one")]
+    [InlineData("tests", "does not match")]
+    public async Task An_unclear_name_lists_the_choices(string name, string message)
+    {
+        AddNamedProjects();
+        var runner = Runner(0, Passed);
+
+        var text = await runner.RunTestsAsync(name);
+
+        Assert.Contains(message, text);
+        Assert.EndsWith("My.Core.Tests.csproj, My.Data.Tests.csproj, My.slnx", text);
+        Assert.Null(runner.Started);
+    }
+
+    private void AddNamedProjects()
+    {
+        const string TestProject = """<Project><PackageReference Include="Microsoft.NET.Test.Sdk" /></Project>""";
+
+        AddFile("app/My.slnx");
+        AddFile("app/core/My.Core.Tests.csproj", TestProject);
+        AddFile("app/data/My.Data.Tests.csproj", TestProject);
+        AddFile("app/core/My.Core.csproj");
+        AddFile("app/.hidden/Engine.Tests.csproj", TestProject);
+        AddFile("app/core/obj/Engine.Tests.csproj", TestProject);
+        AddFile("other/Other.Tests.csproj", TestProject);
+    }
+
+    private string AddFile(string path, string content = "<Project />")
     {
         var full = Path.GetFullPath(Path.Combine(_temp, path));
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        File.WriteAllText(full, "<Project />");
+        File.WriteAllText(full, content);
         return full;
     }
 

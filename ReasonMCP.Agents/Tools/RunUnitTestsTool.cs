@@ -20,7 +20,7 @@ namespace ReasonMCP.Agents.Tools
         [KernelFunction("run_unit_tests")]
         [Description("Builds a .NET project or solution, runs its tests, and reports how many passed and which failed.")]
         public async Task<string> RunUnitTestsAsync(
-            [Description("The full path of the test project or solution file (.csproj, .sln or .slnx)")] string projectPath,
+            [Description("The name of the test project or solution (e.g. 'ReasonMCP.Core.Tests'), or its full path")] string projectPath,
             [Description("Optional. Runs only matching tests, e.g. 'FullyQualifiedName~ChunkingTests'")] string? filter = null,
             CancellationToken cancellationToken = default
         )

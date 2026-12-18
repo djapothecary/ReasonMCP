@@ -51,6 +51,7 @@ const sharedState_1 = __webpack_require__(11);
 const esper_1 = __webpack_require__(15);
 const tank_1 = __webpack_require__(16);
 const glados_1 = __webpack_require__(17);
+const dozer_1 = __webpack_require__(18);
 async function activate(context) {
     //  1.  Connect to the C# server, starting it in the background if needed
     (0, serverStartup_1.registerServer)(context);
@@ -87,6 +88,7 @@ async function activate(context) {
     (0, esper_1.registerEsperParticipant)(context);
     (0, tank_1.registerTankParticipant)(context);
     (0, glados_1.registerGladosParticipant)(context);
+    (0, dozer_1.registerDozerParticipant)(context);
 }
 async function deactivate() {
     //  Allow VS Code to handle cleanup automatically via context.
@@ -1008,6 +1010,76 @@ function registerGladosParticipant(context) {
         }
     });
     context.subscriptions.push(gladosParticipant);
+}
+
+
+/***/ }),
+/* 18 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.registerDozerParticipant = registerDozerParticipant;
+const vscode = __importStar(__webpack_require__(1));
+const crypto = __importStar(__webpack_require__(8));
+const agentDispatcher_1 = __webpack_require__(9);
+function registerDozerParticipant(context) {
+    console.log('Dozer is now available');
+    //  1.  Hold the active session ID in memory on the client
+    let activeSessionId = crypto.randomUUID();
+    const dozerParticipant = vscode.chat.createChatParticipant('dozer.chat', async (request, context, response) => {
+        //  Handle sessions resets
+        if (context.history.length === 0) {
+            activeSessionId = crypto.randomUUID();
+        }
+        //  Handle empty prompt instructions
+        if (request.prompt === "") {
+            response.markdown(`Which tests do you want run?`);
+            return;
+        }
+        response.progress('Dozer is checking the hull ...');
+        try {
+            const answer = await (0, agentDispatcher_1.dispatchToAgentAsync)(request, context, activeSessionId, 'dozer', 'http://127.0.0.1:5000/api/v1/chat');
+            response.markdown(answer);
+        }
+        catch (error) {
+            response.markdown(`Dozer could not finish. Is the ReasonMCP server running? \n\nError: ${error.message}`);
+        }
+    });
+    context.subscriptions.push(dozerParticipant);
 }
 
 

@@ -5,6 +5,7 @@
     <Platform Name="x86" />
   </Configurations>
   <Project Path="ReasonMCP.Agents/ReasonMCP.Agents.csproj" />
+  <Project Path="ReasonMCP.Agents.Tests/ReasonMCP.Agents.Tests.csproj" />
   <Project Path="ReasonMCP.Console/ReasonMCP.Console.csproj" />
   <Project Path="ReasonMCP.Enrichment/ReasonMCP.Enrichment.csproj" />
   <Project Path="ReasonMCP.Enrichment.Tests/ReasonMCP.Enrichment.Tests.csproj" />
