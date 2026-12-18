@@ -18,8 +18,6 @@ namespace ReasonMCP.Enrichment.Interfaces
             CancellationToken cancellationToken = default
         );
 
-        Task MoveMarkdownsToProcessedAsync();
-
         Task<string> ConvertToMarkdownPathAsync(
             string filePath
         );

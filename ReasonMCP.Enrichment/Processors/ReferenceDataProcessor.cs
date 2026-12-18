@@ -1,10 +1,9 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using ReasonMCP.Core.Configurations;
 using ReasonMCP.Core.Interfaces;
 using ReasonMCP.Core.Models;
 using ReasonMCP.Enrichment.Interfaces;
+using ReasonMCP.Enrichment.Utilities;
 
 namespace ReasonMCP.Enrichment.Processors
 {
@@ -14,7 +13,6 @@ namespace ReasonMCP.Enrichment.Processors
         private readonly IIngestionQueueService _ingestionQueue;
         private readonly IIngestEnrichedRecordsService _ingestService;
         private readonly IEmbeddingGenerator<string, Embedding<float>> _embeddingGenerator;
-        private readonly IOptionsMonitor<StorageConfigSettings> _settings;
         private readonly ILogger<ReferenceDataProcessor> _logger;
 
         public ReferenceDataProcessor(
@@ -22,7 +20,6 @@ namespace ReasonMCP.Enrichment.Processors
             IIngestionQueueService ingestionQueue,
             IIngestEnrichedRecordsService ingestService,
             IEmbeddingGenerator<string, Embedding<float>> embeddingGenerator,
-            IOptionsMonitor<StorageConfigSettings> options,
             ILogger<ReferenceDataProcessor> logger
         )
         {
@@ -30,7 +27,6 @@ namespace ReasonMCP.Enrichment.Processors
             _ingestionQueue = ingestionQueue;
             _ingestService = ingestService;
             _embeddingGenerator = embeddingGenerator;
-            _settings = options;
             _logger = logger;
         }
 
@@ -116,7 +112,15 @@ namespace ReasonMCP.Enrichment.Processors
             //  Update ingestion status
 
             if (upsertSuccess)
-                await MoveMarkdownsToProcessedAsync();
+            {
+                MoveToProcessed(
+                    Path.Combine(
+                        Path.GetDirectoryName(convertedMarkdownPath)!,
+                        GeneratedMarkdown.OutputFolder,
+                        Path.GetFileName(convertedMarkdownPath)
+                    )
+                );
+            }
 
             return upsertSuccess;
         }
@@ -180,38 +184,22 @@ namespace ReasonMCP.Enrichment.Processors
             }
 
             if (upsertSuccess)
-                await MoveMarkdownsToProcessedAsync();
-        }
-
-        public async Task MoveMarkdownsToProcessedAsync()
-        {
-            var baseDirectories = _settings.CurrentValue.ReferenceBaseRootDirectories;
-
-            foreach (var directory in baseDirectories)
             {
-                //  1.  Flatten the directory and file queries into a single, linear enumerable
-                var filesToMove = new DirectoryInfo(directory)
-                    .EnumerateDirectories("Markdowns", SearchOption.AllDirectories)
-                    .SelectMany(dir => dir.EnumerateFiles("*.md"));
-
-                //  2.  Use a single clean loop
-                foreach (var file in filesToMove)
+                foreach (var file in files)
                 {
-                    //  Safely construct the target path
-                    //  file.Directory is the "Markdowns" folder.
-                    //  file.Directory.Parent is the Topic Folder (e.g., "ADRs")
-                    var topicDirectory = file.Directory!.Parent!.FullName;
-                    var targetDirectory = Path.Combine(topicDirectory, "Processed");
-                    var targetFilePath = Path.Combine(targetDirectory, file.Name);
-
-                    //  Ensure the "Processed" directory actually exists
-                    //  this does nothing if the directory already exists
-                    Directory.CreateDirectory(targetDirectory);
-
-                    //  Move the file, the 'true' flag ensures we safely overwrite if the file being re-processed.
-                    file.MoveTo(targetFilePath, overwrite: true);
+                    MoveToProcessed(file);
                 }
             }
+        }
+
+        /// <summary>
+        /// Moves only the files this run generated. Folders are never searched, because other
+        /// projects may have a "Markdowns" folder of their own.
+        /// </summary>
+        private void MoveToProcessed(string markdownPath)
+        {
+            if (GeneratedMarkdown.TryMoveToProcessed(markdownPath))
+                _logger.LogDebug("[REFERENCE]: Moved {FilePath} to Processed", markdownPath);
         }
 
         public async Task<string> ConvertToMarkdownPathAsync(
