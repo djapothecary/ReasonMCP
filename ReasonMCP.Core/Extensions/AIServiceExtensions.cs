@@ -59,6 +59,16 @@ namespace ReasonMCP.Core.Extensions
                 return chatClient.AsChatCompletionService();
             });
 
+            //  Seraph explains review findings and never calls tools
+            builder.Services.AddKeyedSingleton<IChatCompletionService>("Seraph", (sp, key) =>
+            {
+                var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient("Alpaca");
+
+                IChatClient chatClient = new OllamaApiClient(httpClient) { SelectedModel = "Seraph" };
+
+                return chatClient.AsChatCompletionService();
+            });
+
             return builder;
         }
 
