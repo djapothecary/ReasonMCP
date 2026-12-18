@@ -79,7 +79,7 @@ namespace ReasonMCP.Enrichment.Utilities
             }
 
             var markdownBuilder = new StringBuilder();
-            markdownBuilder.AppendLine("RAG Ingestion Data");
+            markdownBuilder.AppendLine(GeneratedMarkdown.FirstLine);
             markdownBuilder.AppendLine($"> **Source:**  {fileName}");
             markdownBuilder.AppendLine($"> **Generated:** {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             markdownBuilder.AppendLine($"> **Topic:** {folderNameOnly}");
@@ -189,7 +189,7 @@ namespace ReasonMCP.Enrichment.Utilities
             }
 
             var markdownBuilder = new StringBuilder();
-            markdownBuilder.AppendLine("RAG Ingestion Data");
+            markdownBuilder.AppendLine(GeneratedMarkdown.FirstLine);
             markdownBuilder.AppendLine($"> **Source:**  {fileName}");
             markdownBuilder.AppendLine($"> **Generated:** {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             markdownBuilder.AppendLine($"> **Topic:** {folderNameOnly}");

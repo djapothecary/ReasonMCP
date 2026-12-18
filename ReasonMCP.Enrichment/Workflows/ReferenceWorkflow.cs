@@ -83,10 +83,6 @@ namespace ReasonMCP.Enrichment.Workflows
                     .ServiceProvider
                     .GetRequiredService<IEnumerable<IFileConverterStrategy>>();
 
-                var fileConverter = scope
-                    .ServiceProvider
-                    .GetRequiredService<IFileConverterUtility>();
-
                 var filesProcessed = 0;
 
                 while (!cancellationToken.IsCancellationRequested)
@@ -147,12 +143,6 @@ namespace ReasonMCP.Enrichment.Workflows
                             );
                         }
 
-                        //  Clear original files (or not)
-                        if (storageSettings.ClearOriginalFile)
-                        {
-                            await fileConverter.ClearOriginalFile(filePath);
-                        }
-
                         filesProcessed++;
                         _logger.LogDebug("[REFERENCE]: Converted {FilePath}", filePath);
                     }
@@ -202,6 +192,10 @@ namespace ReasonMCP.Enrichment.Workflows
                     .ServiceProvider
                     .GetRequiredService<IReferenceDataProcessor>();
 
+                var fileConverter = scope
+                    .ServiceProvider
+                    .GetRequiredService<IFileConverterUtility>();
+
                 var filesEmbedded = 0;
 
                 while (!cancellationToken.IsCancellationRequested)
@@ -231,6 +225,12 @@ namespace ReasonMCP.Enrichment.Workflows
                                 filePath,
                                 cancellationToken
                             );
+
+                            //  Clear the original (or not), only now that its content is stored
+                            if (storageSettings.ClearOriginalFile)
+                            {
+                                await fileConverter.ClearOriginalFile(filePath);
+                            }
                         }
                         else
                         {
