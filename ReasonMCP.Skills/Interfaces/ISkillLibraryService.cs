@@ -16,5 +16,12 @@ namespace ReasonMCP.Skills.Interfaces
             string skillName,
             CancellationToken cancellationToken = default
         );
+
+        Task<string> GetSkillFileAsync(
+            string categoryName,
+            string skillName,
+            string filePath,
+            CancellationToken cancellationToken = default
+        );
     }
 }
