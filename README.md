@@ -33,7 +33,7 @@ It is an ASP.NET Core server that runs on your own machine. It indexes your code
 | --- | --- |
 | `ReasonMCP.Server` | ASP.NET Core host: MCP endpoint, HTTP API and background workers |
 | `ReasonMCP.Core` | Settings, data access, security and AI service registration |
-| `ReasonMCP.Core.Tests` | Tests for the folder sandbox |
+| `ReasonMCP.Core.Tests` | Tests for the folder sandbox and settings files |
 | `ReasonMCP.Enrichment` | Scanning, text extraction, chunking, embedding and the ingestion queue |
 | `ReasonMCP.Enrichment.Tests` | Tests for the ingestion pipeline |
 | `ReasonMCP.Agents` | Agents, their strategies and their tools |
@@ -49,7 +49,7 @@ It is an ASP.NET Core server that runs on your own machine. It indexes your code
 
 ## 🚀 Getting Started
 
-> **Beta.** The code builds and its tests run from a fresh clone, but running the server still takes manual setup. It is Windows-only for now, because it loads the native `vec0.dll`.
+> **Beta.** Windows-only for now, because it loads the native `vec0.dll`.
 
 ### 1. Build and test
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). The tests do not need Ollama.
@@ -61,8 +61,28 @@ dotnet build
 dotnet test
 ```
 
-### 2. Set up the models
-The server asks Ollama for three models by name:
+### 2. Create your settings
+```powershell
+Copy-Item ReasonMCP.Core/SharedConfigurations.Templates ReasonMCP.Core/SharedConfigurations -Recurse
+```
+
+Your copy is ignored by git. The defaults scan nothing, only let tools list files inside the repository, and keep databases and chat history in `ReasonData` at the repository root. `{SettingsDir}` in a value stands for the settings folder.
+
+To index your own files, set `Enabled` to `true` and add folders to `RootDirectories` in `codebaseScanSettings.json` or `documentScanSettings.json`. To let the file tools see other folders, add them to `fileSystemSecuritySettings.json`.
+
+To keep your settings somewhere else, set the `REASONMCP_SETTINGS_DIR` environment variable to that folder.
+
+### 3. Run the server
+```powershell
+dotnet run --project ReasonMCP.Server
+```
+
+It listens on `http://127.0.0.1:5000`, and `http://127.0.0.1:5000/health` shows whether it is up. It has no authentication, so keep it bound to your own machine.
+
+To stop it in an emergency, create any file in `ReasonData/EscapeHatch`.
+
+### 4. Set up the models
+The server starts without Ollama, but search, ingestion and agent chat need it. It asks Ollama for three models by name:
 
 | Model | Used for |
 | --- | --- |
@@ -71,25 +91,6 @@ The server asks Ollama for three models by name:
 | `Mnemosyne` | Conversation summaries |
 
 `Reason` and `Mnemosyne` are custom names. Create them from a base model of your choice with [`ollama create`](https://docs.ollama.com/modelfile). `Reason` needs a model that supports tool calling.
-
-### 3. Add the settings files
-The server reads 12 JSON files from `C:\Source\ReasonMCP\ReasonMCP.Core\SharedConfigurations`. That path is currently fixed in [`Program.cs`](ReasonMCP.Server/Program.cs), and the files are not in the repository because they hold machine-specific paths. Each one has a root section named after a class in [`ReasonMCP.Core/Configurations`](ReasonMCP.Core/Configurations), which shows the available settings. For example, `fileSystemSecuritySettings.json`:
-
-```json
-{
-  "FileSystemSecuritySettings": {
-    "Enabled": true,
-    "AllowedRootDirectories": [ "C:\\Source\\MyProject\\" ]
-  }
-}
-```
-
-### 4. Run the server
-```powershell
-dotnet run --project ReasonMCP.Server
-```
-
-It listens on `http://127.0.0.1:5000` and has no authentication, so keep it bound to your own machine.
 
 ### 5. Connect an MCP client
 For VS Code, add this to `.vscode/mcp.json`:
