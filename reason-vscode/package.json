@@ -3,6 +3,7 @@
   "displayName": "reason-vscode",
   "description": "Frontend for Reason AI Architect",
   "version": "0.0.2",
+  "license": "Apache-2.0",
   "enabledApiProposals": [
     "languageModelSystem",
     "chatContextProvider",
