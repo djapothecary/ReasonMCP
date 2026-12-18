@@ -16,7 +16,8 @@ namespace ReasonMCP.Enrichment.Interfaces
         );
 
         /// <summary>
-        /// Gets the next file to Embed by TargetStore
+        /// Claims the next 'ConversionComplete' file and moves it to 'PendingIngestion' (embedding in progress).
+        /// Returns null when there is nothing left to embed.
         /// </summary>
         /// <param name="targetStore"></param>
         /// <param name="cancellationToken"></param>
@@ -27,7 +28,8 @@ namespace ReasonMCP.Enrichment.Interfaces
         );
 
         /// <summary>
-        /// Claims the next 'Pending' file and sets its status to 'Processing' to prevent race conditions.
+        /// Claims the next 'Pending' file and moves it to 'Converting' in one atomic statement.
+        /// Returns null when the queue has nothing pending.
         /// </summary>
         Task<FileIngestionRecord?> DequeueNextFileAsync(
             string targetStore,
@@ -35,7 +37,7 @@ namespace ReasonMCP.Enrichment.Interfaces
         );
 
         /// <summary>
-        /// Marks the file as successfully vector-embedded and complete.
+        /// Marks the file as converted and ready to embed ('ConversionComplete').
         /// </summary>
         Task MarkConversionCompleteAsync(
             string filePath,
@@ -78,8 +80,60 @@ namespace ReasonMCP.Enrichment.Interfaces
         );
 
         /// <summary>
-        /// Returns the count of Documents records that have been ingested
-        /// and are ready for processing
+        /// Parks the file as 'Unsupported': no chunker exists for its type yet.
+        /// Not a failure: the retry count is unchanged and the row is never retried automatically.
+        /// </summary>
+        Task MarkUnsupportedAsync(
+            string filePath,
+            string reason,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Parks waiting or failed rows whose file extension is in <paramref name="extensions"/>.
+        /// </summary>
+        /// <returns>The number of rows parked.</returns>
+        Task<int> ParkByExtensionAsync(
+            string targetStore,
+            IEnumerable<string> extensions,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Returns parked rows whose extension is in <paramref name="extensions"/> to 'Pending'
+        /// with a fresh retry count (used once a chunker for that type exists).
+        /// </summary>
+        /// <returns>The number of rows revived.</returns>
+        Task<int> ReviveParkedByExtensionAsync(
+            string targetStore,
+            IEnumerable<string> extensions,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Returns any claim ('Converting' or 'PendingIngestion') older than <paramref name="leaseTimeout"/>
+        /// (or with no claim time) to the state before it. Recovers rows left behind by a crash or stop.
+        /// </summary>
+        /// <returns>The number of rows reclaimed.</returns>
+        Task<int> ReclaimStaleClaimsAsync(
+            string targetStore,
+            TimeSpan leaseTimeout,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Re-queues failed rows whose RetryCount is below <paramref name="maxRetries"/>:
+        /// 'IngestionFailed' goes back to 'ConversionComplete', other failures back to 'Pending'.
+        /// </summary>
+        /// <returns>The number of rows re-queued.</returns>
+        Task<int> RequeueFailedAsync(
+            string targetStore,
+            int maxRetries,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Returns the count of records that are fully ingested ('Complete')
         /// </summary>
         /// <param name="targetStore"></param>
         /// <param name="cancellationToken"></param>
@@ -90,7 +144,7 @@ namespace ReasonMCP.Enrichment.Interfaces
         );
 
         /// <summary>
-        /// Returns the count of files that have been successfully ingested
+        /// Returns the count of files waiting to be converted ('Pending')
         /// </summary>
         /// <param name="targetStore"></param>
         /// <param name="cancellationToken"></param>
@@ -101,7 +155,7 @@ namespace ReasonMCP.Enrichment.Interfaces
         );
 
         /// <summary>
-        /// Returns the count of the filest that have been successfully converted
+        /// Returns the count of files converted and waiting to be embedded ('ConversionComplete')
         /// </summary>
         /// <param name="targetStore"></param>
         /// <param name="cancellationToken"></param>

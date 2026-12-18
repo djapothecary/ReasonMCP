@@ -40,7 +40,7 @@ namespace ReasonMCP.Enrichment.Processors
         /// </summary>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
-        public async Task<FileIngestionRecord> GetNextReferenceFileAsync(
+        public async Task<FileIngestionRecord?> GetNextReferenceFileAsync(
             CancellationToken cancellationToken
         )
         {
@@ -50,7 +50,7 @@ namespace ReasonMCP.Enrichment.Processors
             );
 
             await Task.Delay(500, cancellationToken);
-            return file!;
+            return file;
         }
 
         /// <summary>

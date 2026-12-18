@@ -5,6 +5,7 @@ using ReasonMCP.Core.Configurations;
 using ReasonMCP.Core.Records;
 using ReasonMCP.Enrichment.Interfaces;
 using ReasonMCP.Enrichment.Processors;
+using ReasonMCP.Enrichment.Strategies;
 
 namespace ReasonMCP.Enrichment.Strategies.Converters
 {
@@ -50,13 +51,19 @@ namespace ReasonMCP.Enrichment.Strategies.Converters
             var fileExtension = Path.GetExtension(filePath);
             using var scope = _scopeFactory.CreateScope();
 
-            if (_settings.CSharpExtensions.Contains(fileExtension))
+            if (_settings.CSharpExtensions.Contains(fileExtension, StringComparer.OrdinalIgnoreCase))
             {
                 chunks = await _csharpCodeChunkingProcessor.ChunkFileAsync(filePath);
             }
-            else // if (_settings.TypeScriptExtensions.Contains(fileExtension))
+            else if (_settings.TypeScriptExtensions.Contains(fileExtension, StringComparer.OrdinalIgnoreCase))
             {
                 chunks = await _typeScriptChunkingProcessor.ChunkFileAsync(filePath);
+            }
+            else
+            {
+                //  A configured source extension with no chunker (e.g. ".vb").
+                //  Previously these fell through to the TypeScript brace chunker and always failed.
+                throw new UnsupportedFileTypeException(filePath);
             }
 
             var codebaseRecordIngestService = scope

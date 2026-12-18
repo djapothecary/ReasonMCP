@@ -3,26 +3,26 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReasonMCP.Core.Configurations;
 using ReasonMCP.Enrichment.Interfaces;
+using ReasonMCP.Enrichment.Strategies;
 
 namespace ReasonMCP.Enrichment.Workflows
 {
     public class CodebaseWorkflow
     {
+        private const string TargetStore = "Codebase";
+
         private readonly IServiceScopeFactory _scopeFactory;
-        private readonly CodebaseScanSettings _settings;
-        private readonly StorageConfigSettings _storageSettings;
+        private readonly IOptionsMonitor<CodebaseScanSettings> _options;
         private readonly ILogger<CodebaseWorkflow> _logger;
 
         public CodebaseWorkflow(
             IServiceScopeFactory scopeFactory,
             IOptionsMonitor<CodebaseScanSettings> options,
-            IOptionsMonitor<StorageConfigSettings> storageOptions,
             ILogger<CodebaseWorkflow> logger
         )
         {
             _scopeFactory = scopeFactory;
-            _settings = options.CurrentValue;
-            _storageSettings = storageOptions.CurrentValue;
+            _options = options;
             _logger = logger;
         }
 
@@ -30,12 +30,41 @@ namespace ReasonMCP.Enrichment.Workflows
             CancellationToken cancellationToken = default
         )
         {
-            if (!_settings.Enabled)
+            //  Read the live settings each run so config reloads take effect
+            var settings = _options.CurrentValue;
+
+            if (!settings.Enabled)
                 return;
+
+            //  0.  Recover abandoned claims and retry failures from earlier runs
+            using (var prepScope = _scopeFactory.CreateScope())
+            {
+                //  Source extensions the SourceCodeConverterStrategy accepts but has no chunker for
+                //  (e.g. ".vb"). Remove one from this set by adding a chunker + its extension list.
+                var chunkable = settings.CSharpExtensions
+                    .Concat(settings.TypeScriptExtensions)
+                    .Concat(settings.MarkupExtensions)
+                    .Concat(settings.ConfigExtensions)
+                    .Concat(settings.SqlExtensions)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var unsupported = settings.SourceCodeExtensions
+                    .Where(e => !chunkable.Contains(e))
+                    .ToList();
+
+                await IngestionQueuePolicy.PrepareQueueAsync(
+                    prepScope.ServiceProvider.GetRequiredService<IIngestionQueueService>(),
+                    TargetStore,
+                    _logger,
+                    cancellationToken,
+                    chunkableExtensions: chunkable,
+                    unsupportedExtensions: unsupported
+                );
+            }
 
             //  1.  Call service to scan directories
             //  this will also perform upsert to ingestion queue
-            if (_settings.RunFileScan)
+            if (settings.RunFileScan)
             {
                 using var scope = _scopeFactory.CreateScope();
                 var codebaseScanService = scope
@@ -49,10 +78,10 @@ namespace ReasonMCP.Enrichment.Workflows
                 );
             }
 
-            //  2.  Dequeue nextt record
-            if (_settings.ProcessFiles)
+            //  2.  Convert every Pending file until the queue is empty
+            if (settings.ProcessFiles)
             {
-                var scope = _scopeFactory.CreateScope();
+                using var scope = _scopeFactory.CreateScope();
 
                 var ingestionQueue = scope
                     .ServiceProvider
@@ -66,30 +95,23 @@ namespace ReasonMCP.Enrichment.Workflows
                     .ServiceProvider
                     .GetRequiredService<IEnumerable<IFileConverterStrategy>>();
 
-                var fileConverter = scope
-                    .ServiceProvider
-                    .GetRequiredService<IFileConverterUtility>();
+                var filesProcessed = 0;
 
-                int filesprocessed = 0;
-                int filesToProcess = await ingestionQueue.GetCountIngestedRecordsAsync(
-                    "Codebase",
-                    cancellationToken
-                );
-
-                string filePath = string.Empty;
-
-                while (filesprocessed < filesToProcess)
+                while (!cancellationToken.IsCancellationRequested)
                 {
+                    //  Each claim is atomic; null means nothing is left to convert
+                    var fileIngestionRecord = await codebaseProcessor
+                        .GetNextCodebaseFileAsync(
+                            cancellationToken
+                        );
+
+                    if (fileIngestionRecord is null)
+                        break;
+
+                    var filePath = fileIngestionRecord.FilePath;
+
                     try
                     {
-                        //  1.  Get the next file to process by "TargetStore = "Codebase" "
-                        var fileIngestionRecord = await codebaseProcessor
-                                .GetNextCodebaseFileAsync(
-                                cancellationToken
-                            );
-
-                        filePath = fileIngestionRecord.FilePath;
-
                         //  Determine file type and what processor to use
                         var strategy = strategies.FirstOrDefault(
                             s => s.CanConvert(
@@ -97,22 +119,23 @@ namespace ReasonMCP.Enrichment.Workflows
                             )
                         );
 
-                        //  preventing end of run exception
-                        if (filePath == null)
-                            return;
-
-                        bool convertSuccess = false;
-                        bool writeConvertedOutput = _settings.WriteConvertedOutput;
-
-                        if (strategy != null)
+                        if (strategy is null)
                         {
-                            convertSuccess = await strategy!
-                            .ConvertForIngestionAsync(
+                            //  Nothing can convert this type: park it rather than fail and retry it
+                            await ingestionQueue.MarkUnsupportedAsync(
                                 filePath,
-                                writeConvertedOutput,
+                                $"No converter strategy for '{Path.GetExtension(filePath)}' files (parked)",
                                 cancellationToken
                             );
+                            continue;
                         }
+
+                        var convertSuccess = await strategy
+                            .ConvertForIngestionAsync(
+                                filePath,
+                                settings.WriteConvertedOutput,
+                                cancellationToken
+                            );
 
                         if (convertSuccess)
                         {
@@ -125,19 +148,34 @@ namespace ReasonMCP.Enrichment.Workflows
                         {
                             await ingestionQueue.MarkConversionFailedAsync(
                                 filePath,
-                                "Codebase upsert failed",
+                                "Codebase conversion failed",
                                 cancellationToken
                             );
                         }
 
-                        Console.WriteLine(filePath);
-                        filesprocessed++;
+                        filesProcessed++;
+                        _logger.LogDebug("[CODEBASE]: Processed {FilePath}", filePath);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        //  Leave the claim in place: the lease reclaims it on the next run
+                        throw;
+                    }
+                    catch (UnsupportedFileTypeException unsupported)
+                    {
+                        //  A converter accepted the file but has no chunker for it (e.g. ".vb")
+                        await ingestionQueue.MarkUnsupportedAsync(
+                            filePath,
+                            unsupported.Message,
+                            cancellationToken
+                        );
                     }
                     catch (Exception whileEx)
                     {
                         _logger.LogError(
-                            $"An error occurred while performing Reference document ingestion: {whileEx.Message}",
-                            whileEx
+                            whileEx,
+                            "An error occurred during Codebase ingestion of {FilePath}",
+                            filePath
                         );
 
                         await ingestionQueue.MarkFailedExceptionAsync(
@@ -147,6 +185,8 @@ namespace ReasonMCP.Enrichment.Workflows
                         );
                     }
                 }
+
+                _logger.LogInformation("[CODEBASE]: Conversion pass finished: {Count} file(s) processed.", filesProcessed);
             }
         }
     }

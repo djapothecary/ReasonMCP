@@ -4,7 +4,7 @@ namespace ReasonMCP.Enrichment.Interfaces
 {
     public interface ICodebaseProcessor
     {
-        Task<FileIngestionRecord> GetNextCodebaseFileAsync(
+        Task<FileIngestionRecord?> GetNextCodebaseFileAsync(
             CancellationToken cancellationToken
         );
     }

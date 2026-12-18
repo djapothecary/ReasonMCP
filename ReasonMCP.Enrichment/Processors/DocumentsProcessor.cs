@@ -40,17 +40,18 @@ namespace ReasonMCP.Enrichment.Processors
         /// </summary>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
-        public async Task<FileIngestionRecord> GetNextDocumentFileAsync(
+        public async Task<FileIngestionRecord?> GetNextDocumentFileAsync(
             CancellationToken cancellationToken
         )
         {
-            var file = await _ingestionQueue.DequeueNextFileToEmbedAsync(
+            //  Conversion claims Pending rows (DequeueNextFileToEmbedAsync is the embedding phase)
+            var file = await _ingestionQueue.DequeueNextFileAsync(
                 "Documents",
                 cancellationToken
             );
 
             await Task.Delay(500, cancellationToken);
-            return file!;
+            return file;
         }
 
         /// <summary>
