@@ -1,7 +1,7 @@
 
 # Reason MCP 🧠
 
-**A high-performance, locally-hosted Model Context Protocol (MCP) server built in C# and .NET Core**
+**A high-performance, locally-hosted Model Context Protocol (MCP) server built in C# and .NET**
 
 ## 📖 The Story of "Reason"
 
@@ -17,52 +17,95 @@ When your AI coding assistant starts hallucinating bad architecture or forgettin
 
 While much of the current Model Context Protocol (MCP) ecosystem is heavily dominated by Python and Node.js/TypeScript reference implementations, **Reason MCP** brings the protocol to the robust, strongly-typed world of the modern Microsoft ecosystem.
 
-This project is a standalone C#/.NET Core executable that operates over standard input/output (`stdio`). It acts as a local RAG (Retrieval-Augmented Generation) backend and vector database engine for the Continue.dev VS Code extension.
-
-By running Reason MCP, your local AI coding agents gain secure, air-gapped, and lightning-fast access to your proprietary codebase context, Architecture Decision Records (ADRs), and coding standards.
+It is an ASP.NET Core server that runs on your own machine. It indexes your code and documents into local SQLite vector databases, exposes them to AI tools over MCP, and hosts a set of agents that run on local [Ollama](https://ollama.com) models. No Azure subscription and no Python or Node.js backend.
 
 ### Key Features
-* **Built on .NET Core:** Utilizing modern C# features, primary constructors, and high-performance asynchronous streams.
-* **Local Vector RAG:** Replaces basic text-search context with a robust vector embeddings pipeline (powered by Microsoft Semantic Kernel and SQLite Vector).
-* **Zero-Trust & Air-Gapped:** Runs entirely on local hardware. No cloud egress, no vendor lock-in, and no API costs.
-* **Continue.dev Native:** Plugs directly into the `config.yaml` of the Continue VS Code extension via the `stdio` transport layer.
+* **Local models:** chat and embeddings both go to Ollama at `http://127.0.0.1:11434`.
+* **Local vector RAG:** separate codebase, document and reference stores, using Microsoft Semantic Kernel and [sqlite-vec](https://github.com/asg017/sqlite-vec).
+* **Code-aware chunking:** C# is split along its syntax tree with Roslyn; TypeScript, SQL, config and markup files have their own chunkers.
+* **Recoverable ingestion:** a SQLite-backed queue with atomic claims, retry limits and recovery of work abandoned by a crash.
+* **MCP over HTTP:** any MCP client that supports HTTP can call the search, file and skill tools.
+* **Agents with limited tools:** each agent's YAML profile in [`.reason/agents`](.reason/agents) lists the tools it may use.
+
+## 🧱 Project Layout
+
+| Project | Purpose |
+| --- | --- |
+| `ReasonMCP.Server` | ASP.NET Core host: MCP endpoint, HTTP API and background workers |
+| `ReasonMCP.Core` | Settings, data access, security and AI service registration |
+| `ReasonMCP.Enrichment` | Scanning, text extraction, chunking, embedding and the ingestion queue |
+| `ReasonMCP.Enrichment.Tests` | Tests for the ingestion pipeline |
+| `ReasonMCP.Agents` | Agents, their strategies and their tools |
+| `ReasonMCP.Skills` | Tools for browsing a library of .NET skills |
+| `ReasonMCP.Console` | Console host |
+| `reason-vscode` | VS Code extension (TypeScript, as VS Code requires) with chat participants for the agents |
 
 ## ⚙️ Tech Stack
-* **Language:** C# 12 / .NET 10 (Preview)
-* **AI Orchestration:** Microsoft Semantic Kernel
-* **Protocol:** Model Context Protocol (MCP) JSON-RPC over `stdio`
-* **Data Layer:** SQLite / Vector Store
+* **Language:** C# on .NET 10
+* **AI:** Microsoft Semantic Kernel, Microsoft.Extensions.AI, OllamaSharp
+* **Protocol:** Model Context Protocol over HTTP
+* **Data:** SQLite, sqlite-vec, Dapper
 
 ## 🚀 Getting Started
 
-### 1. Build the Project
-Clone the repository and build the C# console application.
-```bash
-git clone https://github.com/djapothecary/ReasonMCP.git
+> **Beta.** The code builds and its tests run from a fresh clone, but running the server still takes manual setup. It is Windows-only for now, because it loads the native `vec0.dll`.
+
+### 1. Build and test
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). The tests do not need Ollama.
+
+```powershell
+git clone -c core.longpaths=true https://github.com/djapothecary/ReasonMCP.git
 cd ReasonMCP
-dotnet build -c Release
+dotnet build
+dotnet test
 ```
 
-### 2. Configure Continue.dev
-Open your Continue.dev `config.yaml` or `config.json` (located in your `%APPDATA%\.continue\` or `~/.continue/` folder) and add Reason to your `mcpServers` array:
+### 2. Set up the models
+The server asks Ollama for three models by name:
 
-```yaml
-mcpServers:
-  - name: Reason
-    command: dotnet
-    args:
-      - "run"
-      - "--project"
-      - "C:/Absolute/Path/To/Your/ReasonMCP.csproj"
-      - "-c"
-      - "Release"
+| Model | Used for |
+| --- | --- |
+| `nomic-embed-text:v1.5` | Embeddings (`ollama pull nomic-embed-text:v1.5`) |
+| `Reason` | Agent chat |
+| `Mnemosyne` | Conversation summaries |
+
+`Reason` and `Mnemosyne` are custom names. Create them from a base model of your choice with [`ollama create`](https://docs.ollama.com/modelfile). `Reason` needs a model that supports tool calling.
+
+### 3. Add the settings files
+The server reads 12 JSON files from `C:\Source\ReasonMCP\ReasonMCP.Core\SharedConfigurations`. That path is currently fixed in [`Program.cs`](ReasonMCP.Server/Program.cs), and the files are not in the repository because they hold machine-specific paths. Each one has a root section named after a class in [`ReasonMCP.Core/Configurations`](ReasonMCP.Core/Configurations), which shows the available settings. For example, `fileSystemSecuritySettings.json`:
+
+```json
+{
+  "FileSystemSecuritySettings": {
+    "Enabled": true,
+    "AllowedRootDirectories": [ "C:\\Source\\MyProject\\" ]
+  }
+}
 ```
-*(Alternatively, you can point the `command` directly to the compiled `.exe` or `.dll` file).*
 
-### 3. Let it Reason
-Once configured, reload your VS Code window. The Continue.dev extension will automatically spin up the Reason MCP server in the background. You can now use tools provided by Reason directly in your chat context!
+### 4. Run the server
+```powershell
+dotnet run --project ReasonMCP.Server
+```
+
+It listens on `http://127.0.0.1:5000` and has no authentication, so keep it bound to your own machine.
+
+### 5. Connect an MCP client
+For VS Code, add this to `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "ReasonMCPServer": {
+      "type": "http",
+      "url": "http://127.0.0.1:5000/"
+    }
+  }
+}
+```
 
 ## 🤝 Contributing
 As a champion of Clean Architecture and "Adult in the Room" engineering, contributions, pull requests, and discussions regarding C# design patterns are highly encouraged.
-```
 
+## 📄 License
+Licensed under the [Apache License 2.0](LICENSE). Bundled third-party content keeps its own license; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

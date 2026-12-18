@@ -26,6 +26,7 @@
     <PackageId>ReasonMCPServer</PackageId>
     <PackageVersion>0.1.0-beta</PackageVersion>
     <PackageTags>AI; MCP; server; HTTP/SSE</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <Description>An MCP server using the MCP C# SDK.</Description>
   </PropertyGroup>
 
