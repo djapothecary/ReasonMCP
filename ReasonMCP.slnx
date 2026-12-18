@@ -10,5 +10,6 @@
   <Project Path="ReasonMCP.Enrichment.Tests/ReasonMCP.Enrichment.Tests.csproj" />
   <Project Path="ReasonMCP.Server/ReasonMCP.Server.csproj" />
   <Project Path="ReasonMCP.Core/ReasonMCP.Core.csproj" />
+  <Project Path="ReasonMCP.Core.Tests/ReasonMCP.Core.Tests.csproj" />
   <Project Path="ReasonMCP.Skills/ReasonMCP.Skills.csproj" />
 </Solution>
