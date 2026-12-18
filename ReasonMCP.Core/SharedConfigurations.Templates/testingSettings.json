@@ -2,6 +2,7 @@
   "TestingSettings": {
     "Enabled": false,
     "DebugOutput": false,
-    "EnableEnrichment": true
+    "EnableEnrichment": true,
+    "TestDirectories": []
   }
 }

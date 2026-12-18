@@ -60,7 +60,7 @@ namespace ReasonMCP.Core.Services
         /// A plain prefix check is not enough: "C:\Source\App" is also a prefix of "C:\Source\AppSecrets".
         /// Links are not followed, so a junction inside an allowed folder can still lead out of it.
         /// </summary>
-        private static bool IsSameOrInside(string allowedDirectory, string requestedPath)
+        public static bool IsSameOrInside(string allowedDirectory, string requestedPath)
         {
             //  A blank or relative entry is a configuration mistake: grant nothing rather than everything
             if (string.IsNullOrWhiteSpace(requestedPath) || !Path.IsPathFullyQualified(allowedDirectory ?? string.Empty))

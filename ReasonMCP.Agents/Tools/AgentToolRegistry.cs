@@ -87,6 +87,18 @@ namespace ReasonMCP.Agents.Tools
                 ["RandomNumberTools"],
                 (sp, _) => sp.GetRequiredService<RandomNumberTools>()
             ),
+            new(
+                "RunUnitTestsTool",
+                typeof(RunUnitTestsTool),
+                [],
+                (sp, _) => sp.GetRequiredService<RunUnitTestsTool>()
+            ),
+            new(
+                "ReadTestResultsTool",
+                typeof(ReadTestResultsTool),
+                ["ReadTestsResultsTool"],
+                (sp, _) => sp.GetRequiredService<ReadTestResultsTool>()
+            ),
         ];
 
         //  Plugin names, aliases and [KernelFunction] names -> tool (+ function when a function was named)
