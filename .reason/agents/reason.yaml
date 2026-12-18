@@ -42,4 +42,5 @@ Permissions:
     - explore_skill_categories
     - get_skills_in_category
     - load_specific_skill
+    - load_skill_file
   AllowedWorkingDirectories:
