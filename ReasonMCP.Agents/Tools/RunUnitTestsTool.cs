@@ -1,30 +1,35 @@
 using System.ComponentModel;
-using DocumentFormat.OpenXml.Wordprocessing;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Microsoft.SemanticKernel;
 using ModelContextProtocol.Server;
-using ReasonMCP.Core.Configurations;
 using ReasonMCP.Core.Interfaces;
-using ReasonMCP.Core.Records;
 
 namespace ReasonMCP.Agents.Tools
 {
     public class RunUnitTestsTool
     {
-        private readonly ILocalFileSystemService _localFileSystemService;
-        private readonly string _agentId;
-        private readonly FileSystemSecuritySettings _securitySettings;
+        private readonly ITestRunnerService _testRunnerService;
 
         public RunUnitTestsTool(
-            ILocalFileSystemService localFileSystemService,
-            string agentId,
-            FileSystemSecuritySettings securitySettings
+            ITestRunnerService testRunnerService
         )
         {
-            _localFileSystemService = localFileSystemService;
-            _agentId = agentId;
-            _securitySettings = securitySettings;
+            _testRunnerService = testRunnerService;
+        }
+
+        [McpServerTool(Name = "run_unit_tests")]
+        [KernelFunction("run_unit_tests")]
+        [Description("Builds a .NET project or solution, runs its tests, and reports how many passed and which failed.")]
+        public async Task<string> RunUnitTestsAsync(
+            [Description("The full path of the test project or solution file (.csproj, .sln or .slnx)")] string projectPath,
+            [Description("Optional. Runs only matching tests, e.g. 'FullyQualifiedName~ChunkingTests'")] string? filter = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            return await _testRunnerService.RunTestsAsync(
+                projectPath,
+                filter,
+                cancellationToken
+            );
         }
     }
 }

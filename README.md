@@ -71,6 +71,8 @@ Your copy is ignored by git. The defaults scan nothing, only let tools list file
 
 To index your own files, set `Enabled` to `true` and add folders to `RootDirectories` in `codebaseScanSettings.json` or `documentScanSettings.json`. To let the file tools see other folders, add them to `fileSystemSecuritySettings.json`.
 
+To let agents and MCP clients run tests, add folders to `TestDirectories` in `testingSettings.json`. Running tests runs any code in those projects, so only add folders you trust. The list is empty by default, which turns the test tools off.
+
 To keep your settings somewhere else, set the `REASONMCP_SETTINGS_DIR` environment variable to that folder.
 
 ### 3. Run the server

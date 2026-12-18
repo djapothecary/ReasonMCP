@@ -63,7 +63,12 @@ namespace ReasonMCP.Agents.Extensions
             builder.Services.AddScoped<DocumentContextSearchTool>();
             builder.Services.AddScoped<MicrosoftSkillsTools>();
             builder.Services.AddScoped<RandomNumberTools>();
+            builder.Services.AddScoped<ReadTestResultsTool>();
             builder.Services.AddScoped<ReferenceContextSearchTool>();
+            builder.Services.AddScoped<RunUnitTestsTool>();
+
+            //  One for the whole server, so only one test run happens at a time
+            builder.Services.AddSingleton<ITestRunnerService, DotnetTestRunnerService>();
 
             //  Builds an isolated, per-request Kernel holding only the tools an agent's YAML allows
             builder.Services.AddScoped<AgentToolRegistry>();

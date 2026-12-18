@@ -60,8 +60,8 @@ namespace ReasonMCP.Agents.Agents
 
             try
             {
-                //  RunUnitTestsTool / ReadTestsResultsTool expose no functions yet, so the
-                //  registry logs them as unknown. Building the kernel keeps the wiring in place.
+                //  Dozer's tools work, but Dozer does not chat yet. Building the kernel
+                //  keeps the wiring in place and logs any tool the profile gets wrong.
                 _ = _toolRegistry.BuildKernel(agentProfile);
             }
             catch (System.Exception)
