@@ -107,6 +107,20 @@ For VS Code, add this to `.vscode/mcp.json`:
 }
 ```
 
+### 6. Use the VS Code extension (optional)
+The extension in `reason-vscode` adds the agents to VS Code chat. Publish the server, then build and install the extension:
+
+```powershell
+dotnet publish ReasonMCP.Server -c Release -r win-x64 -o C:\Tools\ReasonMCPServer
+```
+```powershell
+cd reason-vscode; npm install; npx @vscode/vsce package; code --install-extension reason-vscode-0.0.3.vsix
+```
+
+Set `reasonmcp.serverPath` in VS Code to the published program, such as `C:\Tools\ReasonMCPServer\ReasonMCP.Server.exe`. The extension starts it when needed, unless a ReasonMCP server is already running. If it fails to start, see **ReasonMCP Server** in the Output panel, and use **ReasonMCP: Start Server** to try again.
+
+A published server outside the repository needs `REASONMCP_SETTINGS_DIR` to find your settings.
+
 ## 🤝 Contributing
 As a champion of Clean Architecture and "Adult in the Room" engineering, contributions, pull requests, and discussions regarding C# design patterns are highly encouraged.
 

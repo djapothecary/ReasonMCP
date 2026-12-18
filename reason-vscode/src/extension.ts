@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { spawn, ChildProcess } from 'child_process';
+import { registerServer } from './backend/serverStartup';
 import { registerReasonParticipant } from './participants/reason';
 import { registerBellaParticipant } from './participants/bella';
 import { registerMozzieParticipant } from './participants/mozzie';
@@ -9,15 +9,9 @@ import { registerEsperParticipant } from './participants/esper';
 import { registerTankParticipant } from './participants/tank';
 import { registerGladosParticipant } from './participants/glados';
 
-let backendProcess: ChildProcess | null = null;
-
 export async function activate(context: vscode.ExtensionContext) {
-    //  1.  Silently start the C# Kestrel server in the background
-    const serverPath = 'C:\\Tools\\ReasonMCPServer\\ReasonMCP.exe';
-    backendProcess = spawn(serverPath, [], { detached: false });
-
-    backendProcess.stdout?.on('data', (data: any) => console.log(`ReasonBackend: ${data}`));
-    backendProcess.stderr?.on('data', (data: any) => console.error(`ReasonBackend Error: ${data}`));
+    //  1.  Connect to the C# server, starting it in the background if needed
+    registerServer(context);
 
     console.log('ReasonMCP Extension Suite is now active!');
 
@@ -69,10 +63,6 @@ export async function activate(context: vscode.ExtensionContext) {
 }
 
 export async function deactivate() {
-    //  Allow VS Code to handle cleanup automatically via context
-
-    //  kill the C# server when VS Code closes so it doesn't leak memory
-    if (backendProcess) {
-        backendProcess.kill();
-    }
+    //  Allow VS Code to handle cleanup automatically via context.
+    //  That includes stopping the C# server if this window started it.
 }

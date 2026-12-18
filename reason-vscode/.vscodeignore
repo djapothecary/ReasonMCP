@@ -1,6 +1,9 @@
 .vscode/**
 .vscode-test/**
 out/**
+obj/**
+*.esproj
+*.vsix
 node_modules/**
 src/**
 .gitignore
