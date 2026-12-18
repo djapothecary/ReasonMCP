@@ -2,8 +2,13 @@
   "name": "reason-vscode",
   "displayName": "reason-vscode",
   "description": "Frontend for Reason AI Architect",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/djapothecary/ReasonMCP.git",
+    "directory": "reason-vscode"
+  },
   "enabledApiProposals": [
     "languageModelSystem",
     "chatContextProvider",
@@ -37,11 +42,27 @@
         "title": "Hello World"
       },
       {
+        "command": "reason-vscode.startServer",
+        "title": "Start Server",
+        "category": "ReasonMCP"
+      },
+      {
         "command": "browseAndAttachExternal",
         "title": "Browse External Folder",
         "icon": "$(folder-opened)"
       }
     ],
+    "configuration": {
+      "title": "ReasonMCP",
+      "properties": {
+        "reasonmcp.serverPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Full path to the ReasonMCP server program, such as `C:\\Tools\\ReasonMCPServer\\ReasonMCP.Server.exe`. It is started when VS Code needs it, unless a ReasonMCP server is already running."
+        }
+      }
+    },
     "menus": {
       "editor/context/chat": [
         {
@@ -187,6 +208,7 @@
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
     "lint": "eslint src",
+    "test:server": "npm run compile-tests && mocha --ui tdd --timeout 20000 out/test/serverProcess.test.js",
     "test": "vscode-test"
   },
   "devDependencies": {

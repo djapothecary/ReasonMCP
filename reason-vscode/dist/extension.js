@@ -42,22 +42,18 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.activate = activate;
 exports.deactivate = deactivate;
 const vscode = __importStar(__webpack_require__(1));
-const child_process_1 = __webpack_require__(2);
-const reason_1 = __webpack_require__(3);
-const bella_1 = __webpack_require__(8);
-const mozzie_1 = __webpack_require__(9);
-const browseExternalContextExtension_1 = __webpack_require__(10);
-const sharedState_1 = __webpack_require__(7);
-const esper_1 = __webpack_require__(11);
-const tank_1 = __webpack_require__(12);
-const glados_1 = __webpack_require__(13);
-let backendProcess = null;
+const serverStartup_1 = __webpack_require__(2);
+const reason_1 = __webpack_require__(7);
+const bella_1 = __webpack_require__(12);
+const mozzie_1 = __webpack_require__(13);
+const browseExternalContextExtension_1 = __webpack_require__(14);
+const sharedState_1 = __webpack_require__(11);
+const esper_1 = __webpack_require__(15);
+const tank_1 = __webpack_require__(16);
+const glados_1 = __webpack_require__(17);
 async function activate(context) {
-    //  1.  Silently start the C# Kestrel server in the background
-    const serverPath = 'C:\\Tools\\ReasonMCPServer\\ReasonMCP.exe';
-    backendProcess = (0, child_process_1.spawn)(serverPath, [], { detached: false });
-    backendProcess.stdout?.on('data', (data) => console.log(`ReasonBackend: ${data}`));
-    backendProcess.stderr?.on('data', (data) => console.error(`ReasonBackend Error: ${data}`));
+    //  1.  Connect to the C# server, starting it in the background if needed
+    (0, serverStartup_1.registerServer)(context);
     console.log('ReasonMCP Extension Suite is now active!');
     let pendingExternalPaths = [];
     let browseExternalContext = vscode.commands.registerCommand('browseAndAttachExternal', async () => {
@@ -93,11 +89,8 @@ async function activate(context) {
     (0, glados_1.registerGladosParticipant)(context);
 }
 async function deactivate() {
-    //  Allow VS Code to handle cleanup automatically via context
-    //  kill the C# server when VS Code closes so it doesn't leak memory
-    if (backendProcess) {
-        backendProcess.kill();
-    }
+    //  Allow VS Code to handle cleanup automatically via context.
+    //  That includes stopping the C# server if this window started it.
 }
 
 
@@ -109,9 +102,92 @@ module.exports = require("vscode");
 
 /***/ }),
 /* 2 */
-/***/ ((module) => {
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
-module.exports = require("child_process");
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.registerServer = registerServer;
+const vscode = __importStar(__webpack_require__(1));
+const serverProcess_1 = __webpack_require__(3);
+const chooseServer = 'Choose Server File';
+const showLog = 'Show Log';
+const server = new serverProcess_1.ServerProcess();
+let output;
+function registerServer(context) {
+    output = vscode.window.createOutputChannel('ReasonMCP Server');
+    context.subscriptions.push(output, { dispose: () => server.stop() }, vscode.commands.registerCommand('reason-vscode.startServer', async () => {
+        if (await startServer()) {
+            vscode.window.showInformationMessage('The ReasonMCP server is running.');
+        }
+    }));
+    //  Do not make the chat participants wait for the server
+    void startServer();
+}
+async function startServer() {
+    const result = await server.start({
+        serverPath: vscode.workspace.getConfiguration('reasonmcp').get('serverPath', ''),
+        log: text => output.append(text)
+    });
+    if (result.status !== 'failed') {
+        output.appendLine(result.status === 'started'
+            ? 'Started the ReasonMCP server.'
+            : 'Connected to a ReasonMCP server that was already running.');
+        return true;
+    }
+    output.appendLine(result.message);
+    const choice = await vscode.window.showErrorMessage(result.message, result.needsPath ? chooseServer : showLog);
+    if (choice === showLog) {
+        output.show();
+    }
+    return choice === chooseServer && await chooseServerFile() && startServer();
+}
+async function chooseServerFile() {
+    const files = await vscode.window.showOpenDialog({
+        title: 'Choose the ReasonMCP server program',
+        openLabel: 'Use This Server',
+        filters: process.platform === 'win32' ? { Programs: ['exe'] } : undefined
+    });
+    if (!files?.length) {
+        return false;
+    }
+    await vscode.workspace.getConfiguration('reasonmcp')
+        .update('serverPath', files[0].fsPath, vscode.ConfigurationTarget.Global);
+    return true;
+}
+
 
 /***/ }),
 /* 3 */
@@ -152,10 +228,164 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.ServerProcess = exports.serverAddress = void 0;
+exports.getServerState = getServerState;
+const child_process_1 = __webpack_require__(4);
+const fs = __importStar(__webpack_require__(5));
+const path = __importStar(__webpack_require__(6));
+//  Nothing here may import 'vscode': the tests run in plain Node
+exports.serverAddress = 'http://127.0.0.1:5000';
+/** Asks whatever is listening whether it is ReasonMCP */
+async function getServerState(address = exports.serverAddress) {
+    let response;
+    try {
+        response = await fetch(`${address}/health`, { signal: AbortSignal.timeout(2000) });
+    }
+    catch (error) {
+        //  A timeout means something accepted the connection but did not answer
+        return error instanceof Error && error.name === 'TimeoutError' ? 'other' : 'offline';
+    }
+    try {
+        const health = await response.json();
+        return response.ok && String(health?.server ?? '').startsWith('ReasonMCP') ? 'online' : 'other';
+    }
+    catch {
+        return 'other';
+    }
+}
+/**
+ * Connects to the ReasonMCP server, starting it only when it is not running yet.
+ * Only a server started here is ever stopped here.
+ */
+class ServerProcess {
+    child;
+    starting;
+    /** Calls made while a start is in progress share its result */
+    start(options) {
+        this.starting ??= this.startOnce(options).finally(() => this.starting = undefined);
+        return this.starting;
+    }
+    stop() {
+        this.child?.kill();
+        this.child = undefined;
+    }
+    async startOnce(options) {
+        const address = options.address ?? exports.serverAddress;
+        switch (await getServerState(address)) {
+            case 'online':
+                return { status: 'alreadyRunning' };
+            case 'other':
+                return failed(`Another program is using ${address}, or the ReasonMCP server there is not responding.`);
+        }
+        const serverPath = options.serverPath.trim();
+        if (!serverPath) {
+            return failed('The ReasonMCP server is not running, and its location is not set.', true);
+        }
+        if (!fs.statSync(serverPath, { throwIfNoEntry: false })?.isFile()) {
+            return failed(`The ReasonMCP server was not found at '${serverPath}'.`, true);
+        }
+        //  A server from an earlier attempt that never came online
+        this.stop();
+        let problem;
+        let child;
+        try {
+            child = (0, child_process_1.spawn)(serverPath, options.args ?? [], { cwd: path.dirname(serverPath), windowsHide: true });
+        }
+        catch (error) {
+            //  Windows refuses a file that is not a program right here, without an 'error' event
+            return failed(`'${serverPath}' could not be started: ${error.message}`, true);
+        }
+        this.child = child;
+        child.stdout.setEncoding('utf8').on('data', options.log);
+        child.stderr.setEncoding('utf8').on('data', options.log);
+        child.on('error', error => problem ??= `The ReasonMCP server could not be started: ${error.message}`);
+        child.on('exit', code => {
+            problem ??= `The ReasonMCP server stopped while starting (exit code ${code}).`;
+            options.log(`\nThe ReasonMCP server stopped (exit code ${code}).\n`);
+            if (this.child === child) {
+                this.child = undefined;
+            }
+        });
+        const deadline = Date.now() + (options.timeoutMs ?? 60_000);
+        while (!problem && Date.now() < deadline) {
+            if (await getServerState(address) === 'online') {
+                return { status: 'started' };
+            }
+            await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        if (!problem) {
+            this.stop();
+        }
+        return failed(problem ?? 'The ReasonMCP server started but did not respond in time.');
+    }
+}
+exports.ServerProcess = ServerProcess;
+function failed(message, needsPath = false) {
+    return { status: 'failed', message, needsPath };
+}
+
+
+/***/ }),
+/* 4 */
+/***/ ((module) => {
+
+module.exports = require("child_process");
+
+/***/ }),
+/* 5 */
+/***/ ((module) => {
+
+module.exports = require("fs");
+
+/***/ }),
+/* 6 */
+/***/ ((module) => {
+
+module.exports = require("path");
+
+/***/ }),
+/* 7 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.registerReasonParticipant = registerReasonParticipant;
 const vscode = __importStar(__webpack_require__(1));
-const crypto = __importStar(__webpack_require__(4));
-const agentDispatcher_1 = __webpack_require__(5);
+const crypto = __importStar(__webpack_require__(8));
+const agentDispatcher_1 = __webpack_require__(9);
 function registerReasonParticipant(context) {
     console.log(('ReasonMCP client extension is now active!'));
     let activeSessionId = crypto.randomUUID();
@@ -189,13 +419,13 @@ function registerReasonParticipant(context) {
 
 
 /***/ }),
-/* 4 */
+/* 8 */
 /***/ ((module) => {
 
 module.exports = require("crypto");
 
 /***/ }),
-/* 5 */
+/* 9 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 
@@ -235,8 +465,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.dispatchToAgentAsync = dispatchToAgentAsync;
 const vscode = __importStar(__webpack_require__(1));
-const util_1 = __webpack_require__(6);
-const sharedState_1 = __webpack_require__(7);
+const util_1 = __webpack_require__(10);
+const sharedState_1 = __webpack_require__(11);
 async function dispatchToAgentAsync(request, context, sessionId, agentId, apiUrl) {
     //  1.  Parse Chat History
     const historyPayload = [];
@@ -315,13 +545,13 @@ async function dispatchToAgentAsync(request, context, sessionId, agentId, apiUrl
 
 
 /***/ }),
-/* 6 */
+/* 10 */
 /***/ ((module) => {
 
 module.exports = require("util");
 
 /***/ }),
-/* 7 */
+/* 11 */
 /***/ ((__unused_webpack_module, exports) => {
 
 
@@ -343,7 +573,7 @@ exports.ExternalContextState = {
 
 
 /***/ }),
-/* 8 */
+/* 12 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 
@@ -383,8 +613,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.registerBellaParticipant = registerBellaParticipant;
 const vscode = __importStar(__webpack_require__(1));
-const crypto = __importStar(__webpack_require__(4));
-const agentDispatcher_1 = __webpack_require__(5);
+const crypto = __importStar(__webpack_require__(8));
+const agentDispatcher_1 = __webpack_require__(9);
 function registerBellaParticipant(context) {
     console.log('Bella is back from chasing squirrels');
     //	1.	Hold the active session ID in memory on the client
@@ -417,7 +647,7 @@ function registerBellaParticipant(context) {
 
 
 /***/ }),
-/* 9 */
+/* 13 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 
@@ -457,8 +687,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.registerMozzieParticipant = registerMozzieParticipant;
 const vscode = __importStar(__webpack_require__(1));
-const crypto = __importStar(__webpack_require__(4));
-const agentDispatcher_1 = __webpack_require__(5);
+const crypto = __importStar(__webpack_require__(8));
+const agentDispatcher_1 = __webpack_require__(9);
 function registerMozzieParticipant(context) {
     console.log('Mozzie is now avaialble');
     let activeSessionId = crypto.randomUUID();
@@ -497,7 +727,7 @@ function registerMozzieParticipant(context) {
 
 
 /***/ }),
-/* 10 */
+/* 14 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 
@@ -570,7 +800,7 @@ exports.BrowseExternalContextTool = BrowseExternalContextTool;
 
 
 /***/ }),
-/* 11 */
+/* 15 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 
@@ -610,8 +840,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.registerEsperParticipant = registerEsperParticipant;
 const vscode = __importStar(__webpack_require__(1));
-const crypto = __importStar(__webpack_require__(4));
-const agentDispatcher_1 = __webpack_require__(5);
+const crypto = __importStar(__webpack_require__(8));
+const agentDispatcher_1 = __webpack_require__(9);
 function registerEsperParticipant(context) {
     console.log('Esper is now available');
     let activeSessionId = crypto.randomUUID();
@@ -642,7 +872,7 @@ function registerEsperParticipant(context) {
 
 
 /***/ }),
-/* 12 */
+/* 16 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 
@@ -682,8 +912,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.registerTankParticipant = registerTankParticipant;
 const vscode = __importStar(__webpack_require__(1));
-const crypto = __importStar(__webpack_require__(4));
-const agentDispatcher_1 = __webpack_require__(5);
+const crypto = __importStar(__webpack_require__(8));
+const agentDispatcher_1 = __webpack_require__(9);
 function registerTankParticipant(context) {
     console.log('Tank is now available');
     let activeSessionId = crypto.randomUUID();
@@ -711,7 +941,7 @@ function registerTankParticipant(context) {
 
 
 /***/ }),
-/* 13 */
+/* 17 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 
@@ -751,8 +981,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.registerGladosParticipant = registerGladosParticipant;
 const vscode = __importStar(__webpack_require__(1));
-const crypto = __importStar(__webpack_require__(4));
-const agentDispatcher_1 = __webpack_require__(5);
+const crypto = __importStar(__webpack_require__(8));
+const agentDispatcher_1 = __webpack_require__(9);
 function registerGladosParticipant(context) {
     console.log('GLaDOS is now available');
     let activeSessionId = crypto.randomUUID();
