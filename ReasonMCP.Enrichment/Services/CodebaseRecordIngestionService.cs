@@ -13,8 +13,8 @@ namespace ReasonMCP.Enrichment.Services
         private readonly VectorStoreCollection<string, CodebaseVectorModel> _collection;
         private readonly IIngestionQueueService _ingestionQueue;
         private readonly IIngestEnrichedRecordsService _ingestionService;
-        private IEmbeddingGenerator<string, Embedding<float>> _embeddingGenerator;
-        private ILogger<CodebaseRecordIngestionService> _logger;
+        private readonly IEmbeddingGenerator<string, Embedding<float>> _embeddingGenerator;
+        private readonly ILogger<CodebaseRecordIngestionService> _logger;
 
         //  8000 chars is roughly 2000 tokens.  Extremely safe for Nomic and local LLMs
         private const int MaxCharsPerChunk = 8000;

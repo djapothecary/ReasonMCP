@@ -6,7 +6,7 @@ namespace ReasonMCP.Core.Data
     public class DocumentsVectorDbInitializer
     {
         private readonly IDocumentsDbConnectionFactory _connectionFactory;
-        private ILogger<DocumentsVectorDbInitializer> _logger;
+        private readonly ILogger<DocumentsVectorDbInitializer> _logger;
 
         public DocumentsVectorDbInitializer(
             IDocumentsDbConnectionFactory factory,
