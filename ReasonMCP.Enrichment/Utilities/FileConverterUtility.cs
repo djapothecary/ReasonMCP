@@ -68,7 +68,7 @@ namespace ReasonMCP.Enrichment.Utilities
 
             //  Add Metadata enrichment
             var metadataEnricher = new MetadataEnrichmentUtility();
-            var enrichedRagObj = metadataEnricher.EnrichChunksAsync(chunks, fileName);
+            var enrichedRagObj = await metadataEnricher.EnrichChunksAsync(chunks, fileName);
 
             //  build version information
             string defaultVersion = "1.0";
@@ -83,15 +83,15 @@ namespace ReasonMCP.Enrichment.Utilities
             markdownBuilder.AppendLine($"> **Source:**  {fileName}");
             markdownBuilder.AppendLine($"> **Generated:** {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             markdownBuilder.AppendLine($"> **Topic:** {folderNameOnly}");
-            markdownBuilder.AppendLine($"> **Header Context:** {enrichedRagObj.Result[0].SourceHeader}");
+            markdownBuilder.AppendLine($"> **Header Context:** {enrichedRagObj[0].SourceHeader}");
             markdownBuilder.AppendLine($"> **Generated Date:** {DateTime.UtcNow.ToString()}");
             markdownBuilder.AppendLine($"> **Version:** {defaultVersion}\n");
 
-            for (int i = 0; i < enrichedRagObj.Result.Count; i++)
+            for (int i = 0; i < enrichedRagObj.Count; i++)
             {
                 markdownBuilder.AppendLine($"## Chunk {i + 1}");
                 markdownBuilder.AppendLine("```text");
-                markdownBuilder.AppendLine(enrichedRagObj.Result[i].Content);
+                markdownBuilder.AppendLine(enrichedRagObj[i].Content);
                 markdownBuilder.AppendLine("```");
                 markdownBuilder.AppendLine("\n---\n");
             }
@@ -178,7 +178,7 @@ namespace ReasonMCP.Enrichment.Utilities
 
             //  Add Metadata enrichment
             var metadataEnricher = new MetadataEnrichmentUtility();
-            var enrichedRagObj = metadataEnricher.EnrichChunksAsync(chunks, fileName);
+            var enrichedRagObj = await metadataEnricher.EnrichChunksAsync(chunks, fileName);
 
             //  build version information
             string defaultVersion = "1.0";
@@ -193,15 +193,15 @@ namespace ReasonMCP.Enrichment.Utilities
             markdownBuilder.AppendLine($"> **Source:**  {fileName}");
             markdownBuilder.AppendLine($"> **Generated:** {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             markdownBuilder.AppendLine($"> **Topic:** {folderNameOnly}");
-            markdownBuilder.AppendLine($"> **Header Context:** {enrichedRagObj.Result[0].SourceHeader}");
+            markdownBuilder.AppendLine($"> **Header Context:** {enrichedRagObj[0].SourceHeader}");
             markdownBuilder.AppendLine($"> **Generated Date:** {DateTime.UtcNow.ToString()}");
             markdownBuilder.AppendLine($"> **Version:** {defaultVersion}\n");
 
-            for (int i = 0; i < enrichedRagObj.Result.Count; i++)
+            for (int i = 0; i < enrichedRagObj.Count; i++)
             {
                 markdownBuilder.AppendLine($"## Chunk {i + 1}");
                 markdownBuilder.AppendLine("```text");
-                markdownBuilder.AppendLine(enrichedRagObj.Result[i].Content);
+                markdownBuilder.AppendLine(enrichedRagObj[i].Content);
                 markdownBuilder.AppendLine("```");
                 markdownBuilder.AppendLine("\n---\n");
             }

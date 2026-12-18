@@ -14,7 +14,7 @@ namespace ReasonMCP.Enrichment.Strategies.Converters
     public class SqlScriptConverterStrategy : IFileConverterStrategy
     {
         private readonly IServiceScopeFactory _scopeFactory;
-        private SqlScriptChunkingProcessor _sqlScriptChunkProcessor;
+        private readonly SqlScriptChunkingProcessor _sqlScriptChunkProcessor;
         private readonly CodebaseScanSettings _settings;
         private readonly ILogger<SqlScriptConverterStrategy> _logger;
 
