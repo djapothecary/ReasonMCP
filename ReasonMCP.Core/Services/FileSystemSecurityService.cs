@@ -23,7 +23,8 @@ namespace ReasonMCP.Core.Services
 
         public bool IsPathAllowed(string requestedPath)
         {
-            var allowedRoots = _settings.CurrentValue.AllowedRootDirectories;
+            //  An empty/missing list in JSON binds to null: treat it as "nothing allowed"
+            var allowedRoots = _settings.CurrentValue.AllowedRootDirectories ?? [];
 
             //  1.  Resolve any "sneaky" directories (e.g. C:\Source\...\Windows\System32)
             string fullPath = Path.GetFullPath(requestedPath);
@@ -42,15 +43,23 @@ namespace ReasonMCP.Core.Services
             string absolutePath
         )
         {
-            //  1.  Get the Agent Profile
+            //  1.  Unknown agents (including external MCP callers) have no sandbox: deny
+            if (string.IsNullOrWhiteSpace(agentId)
+                || !_agentChatSettings.CurrentValue.Agents.TryGetValue(agentId, out var agentSettings))
+            {
+                return false;
+            }
+
+            //  Get the Agent Profile
             var agentProfile = await _agentProfileService.LoadAgentProfileAsync(
-                    _agentChatSettings.CurrentValue.Agents[agentId].AgentProfilePath
+                    agentSettings.AgentProfilePath
                 );
 
-            //  2. Get the Allowed Workind Directories from the Agent Profile
+            //  2. Get the Allowed Working Directories from the Agent Profile
+            //  An empty YAML key ("AllowedWorkingDirectories:") deserializes to null
             var allowedWorkingDirectories = agentProfile
-                .Permissions
-                .AllowedWorkingDirectories;
+                .Permissions?
+                .AllowedWorkingDirectories ?? [];
 
             //  3.  Get the full system path incase the agent tries to be sneaky
             // Check the path against allowed directories with out using any concatonation

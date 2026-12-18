@@ -17,7 +17,7 @@ namespace ReasonMCP.Agents.Agents
     public class DozerAgent
     {
         private readonly Channel<dynamic> _agentTaskChannel;
-        private readonly Kernel _kernel;
+        private readonly AgentToolRegistry _toolRegistry;
         private readonly IServiceProvider _serviceProvider;
         private readonly ChatSettings _settings;
         private readonly FileSystemSecuritySettings _securitySettings;
@@ -26,7 +26,7 @@ namespace ReasonMCP.Agents.Agents
         public DozerAgent
         (
             Channel<dynamic> agentTaskChannel,
-            Kernel kernel,
+            AgentToolRegistry toolRegistry,
             IServiceProvider serviceProvider,
             IOptionsMonitor<ChatSettings> options,
             IOptionsMonitor<FileSystemSecuritySettings> securitySettings,
@@ -34,7 +34,7 @@ namespace ReasonMCP.Agents.Agents
         )
         {
             _agentTaskChannel = agentTaskChannel;
-            _kernel = kernel;
+            _toolRegistry = toolRegistry;
             _serviceProvider = serviceProvider;
             _settings = options.CurrentValue;
             _securitySettings = securitySettings.CurrentValue;
@@ -60,7 +60,9 @@ namespace ReasonMCP.Agents.Agents
 
             try
             {
-                ConfigureAgentTools(agentProfile);
+                //  RunUnitTestsTool / ReadTestsResultsTool expose no functions yet, so the
+                //  registry logs them as unknown. Building the kernel keeps the wiring in place.
+                _ = _toolRegistry.BuildKernel(agentProfile);
             }
             catch (System.Exception)
             {
@@ -69,39 +71,6 @@ namespace ReasonMCP.Agents.Agents
             }
 
             return [];
-        }
-
-        /// <summary>
-        /// Configures all available tools for the agent
-        /// </summary>
-        /// <param name="profile"></param>
-        private void ConfigureAgentTools(AgentProfile profile)
-        {
-            //  If the YAML explicitly disables tool calling entirely, bail out immediately
-            if (!profile.Permissions.AllowToolCalling || profile.Permissions.AllowedTools == null)
-                return;
-
-            var allowedTools = profile.Permissions.AllowedTools;
-
-            //  1.  Run Xunit Tests (standard Injection)
-            if (allowedTools.Contains("RunUnitTestsTool", StringComparer.OrdinalIgnoreCase) &&
-                !_kernel.Plugins.Contains("RunUnitTestsTool"))
-            {
-                var runUnitTestsTool = _serviceProvider
-                    .GetRequiredService<RunUnitTestsTool>();
-
-                _kernel.Plugins.AddFromObject(runUnitTestsTool, "RunUnitTestsTool");
-            }
-
-            //  2.  Read test results (Standard Inject)
-            if (allowedTools.Contains("ReadTestsResultsTool", StringComparer.OrdinalIgnoreCase) &&
-                !_kernel.Plugins.Contains("ReadTestsResultsTool"))
-            {
-                var readTestResultsTool = _serviceProvider
-                    .GetRequiredService<ReadTestResultsTool>();
-
-                _kernel.Plugins.AddFromObject(readTestResultsTool, "ReadTestsResultsTool");
-            }
         }
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
 using Microsoft.SemanticKernel.Connectors.Ollama;
+using ReasonMCP.Agents.Tools;
 using ReasonMCP.Core.Configurations;
 using ReasonMCP.Core.DTOs;
 using ReasonMCP.Core.Interfaces;
@@ -14,7 +15,7 @@ namespace ReasonMCP.Agents.Agents
 {
     public class MnemosyneAgent : IMnemosyneAgent
     {
-        private readonly Kernel _kernel;
+        private readonly AgentToolRegistry _toolRegistry;
         private readonly IServiceProvider _serviceProvider;
         private readonly IChatCompletionService _chatCompletionService;
         private readonly IAgentProfileService _agentProfileService;
@@ -24,7 +25,7 @@ namespace ReasonMCP.Agents.Agents
 
         public MnemosyneAgent
         (
-            Kernel kernel,
+            AgentToolRegistry toolRegistry,
             IServiceProvider serviceProvider,
             [FromKeyedServices("MnemosyneService")] IChatCompletionService chatCompletionService,
             IAgentProfileService agentProfileService,
@@ -33,7 +34,7 @@ namespace ReasonMCP.Agents.Agents
             ILogger<MnemosyneAgent> logger
         )
         {
-            _kernel = kernel;
+            _toolRegistry = toolRegistry;
             _serviceProvider = serviceProvider;
             _chatCompletionService = chatCompletionService;
             _agentProfileService = agentProfileService;
@@ -74,7 +75,7 @@ namespace ReasonMCP.Agents.Agents
                 var summaryResponse = await _chatCompletionService.GetChatMessageContentAsync(
                     currentChatContext,
                     executionSettings,
-                    _kernel,
+                    _toolRegistry.BuildKernel(mnemosyneAgent),
                     cancellationToken
                 );
 

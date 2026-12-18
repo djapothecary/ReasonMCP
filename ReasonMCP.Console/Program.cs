@@ -48,14 +48,14 @@ builder.Configuration.SetBasePath(@"C:\Source\ReasonMCP\ReasonMCP.Core\SharedCon
 builder.Services.Configure<AgentTaskWorkerSettings>(builder.Configuration.GetSection("AgentTaskWorkerSettings"));
 builder.Services.Configure<ChatSettings>(builder.Configuration.GetSection("ChatSettings"));
 builder.Services.Configure<CodebaseScanSettings>(builder.Configuration.GetSection("CodebaseScanSettings"));
-builder.Services.Configure<DocumentScanSettings>(builder.Configuration.GetSection("DocumentsScanSettings"));
+builder.Services.Configure<DocumentScanSettings>(builder.Configuration.GetSection("DocumentScanSettings"));
 builder.Services.Configure<EscapeHatchSettings>(builder.Configuration.GetSection("EscapeHatchSettings"));
-builder.Services.Configure<FileSystemSecuritySettings>(builder.Configuration.GetSection("FileSystemSescuritySettings"));
+builder.Services.Configure<FileSystemSecuritySettings>(builder.Configuration.GetSection("FileSystemSecuritySettings"));
 builder.Services.Configure<GatewaySettings>(builder.Configuration.GetSection("GatewaySettings"));
 builder.Services.Configure<KnowledgebaseScanSettings>(builder.Configuration.GetSection("KnowledgebaseScanSettings"));
 builder.Services.Configure<PlaybookSettings>(builder.Configuration.GetSection("PlaybookSettings"));
 builder.Services.Configure<ReferenceScanSettings>(builder.Configuration.GetSection("ReferenceScanSettings"));
-builder.Services.Configure<SkillSettings>(builder.Configuration.GetSection("SkillsSettings"));
+builder.Services.Configure<SkillSettings>(builder.Configuration.GetSection("SkillSettings"));
 builder.Services.Configure<StorageConfigSettings>(builder.Configuration.GetSection("StorageConfigSettings"));
 builder.Services.Configure<TestingSettings>(builder.Configuration.GetSection("TestingSettings"));
 

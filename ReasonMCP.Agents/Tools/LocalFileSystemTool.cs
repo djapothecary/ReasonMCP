@@ -1,6 +1,5 @@
 using System.ComponentModel;
-using DocumentFormat.OpenXml.Wordprocessing;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.SemanticKernel;
 using ModelContextProtocol.Server;
@@ -13,18 +12,33 @@ namespace ReasonMCP.Agents.Tools
     public class LocalFileSystemTool
     {
         private readonly ILocalFileSystemService _localFileSystemService;
+        private readonly IOptionsMonitor<FileSystemSecuritySettings> _securitySettings;
         private readonly string _agentId;
-        private readonly FileSystemSecuritySettings _securitySettings;
 
+        /// <summary>
+        /// Used by the MCP server, which builds tool instances through DI.
+        /// </summary>
+        [ActivatorUtilitiesConstructor]
         public LocalFileSystemTool(
             ILocalFileSystemService localFileSystemService,
-            string agentId,
-            FileSystemSecuritySettings securitySettings
+            IOptionsMonitor<FileSystemSecuritySettings> securitySettings
+        ) : this(localFileSystemService, securitySettings, WriteFileTool.ExternalMcpClientAgentId)
+        {
+        }
+
+        /// <summary>
+        /// Used by <see cref="AgentToolRegistry"/>, which binds the tool to the calling agent.
+        /// The agent id comes from the server, never from the LLM.
+        /// </summary>
+        public LocalFileSystemTool(
+            ILocalFileSystemService localFileSystemService,
+            IOptionsMonitor<FileSystemSecuritySettings> securitySettings,
+            string agentId
         )
         {
             _localFileSystemService = localFileSystemService;
-            _agentId = agentId;
             _securitySettings = securitySettings;
+            _agentId = agentId;
         }
 
         [McpServerTool(Name = "local_filesystem_tool")]
@@ -34,42 +48,30 @@ namespace ReasonMCP.Agents.Tools
             [Description("""
                 The absolute path of the directory to inspect (e.g. 'C:\\Source\\ReasonData')
                 """)] string absolutePath,
-            [Description("""
-                The ID of the Agent making the request
-            """)] string agentId,
             CancellationToken cancellationToken
         )
         {
-            var localFileSystemToolResponse = new List<FileAttachmentRecord>();
-            if (!_securitySettings.Enabled)
+            //  Read the live value so a config reload takes effect without a restart
+            if (!_securitySettings.CurrentValue.Enabled)
             {
-                var notEnabledResponse = new FileAttachmentRecord(
+                return
+                [
+                    new FileAttachmentRecord(
                         string.Empty,
                         string.Empty,
                         absolutePath,
                         0,
                         "Local File System Scanning is not Enabled!",
                         true
-                    );
-
-                localFileSystemToolResponse.Add(notEnabledResponse);
-                return localFileSystemToolResponse;
+                    )
+                ];
             }
 
-            var scannedFilePaths = await _localFileSystemService
-                .GenerateDirectoryListAsync(
-                    agentId,
-                    absolutePath,
-                    cancellationToken
-                );
-
-            foreach (var file in scannedFilePaths)
-            {
-                localFileSystemToolResponse.Add(file);
-            }
-
-            return localFileSystemToolResponse;
+            return await _localFileSystemService.GenerateDirectoryListAsync(
+                _agentId,
+                absolutePath,
+                cancellationToken
+            );
         }
-
     }
 }
