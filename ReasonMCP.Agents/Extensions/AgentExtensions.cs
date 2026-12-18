@@ -65,6 +65,9 @@ namespace ReasonMCP.Agents.Extensions
             builder.Services.AddScoped<RandomNumberTools>();
             builder.Services.AddScoped<ReferenceContextSearchTool>();
 
+            //  Builds an isolated, per-request Kernel holding only the tools an agent's YAML allows
+            builder.Services.AddScoped<AgentToolRegistry>();
+
             return builder;
         }
 

@@ -27,7 +27,7 @@ namespace ReasonMCP.Agents.Agents
     /// and survive.It is a brilliant metaphor.
     public class GladosAgent : IGladosAgent
     {
-        private readonly Kernel _kernel;
+        private readonly AgentToolRegistry _toolRegistry;
         private readonly IServiceProvider _serviceProvider;
         private readonly IChatCompletionService _chatCompletionService;
         private readonly IAgentProfileService _agentProfileService;
@@ -38,7 +38,7 @@ namespace ReasonMCP.Agents.Agents
 
         public GladosAgent(
 
-            Kernel kernel,
+            AgentToolRegistry toolRegistry,
             IServiceProvider serviceProvider,
             [FromKeyedServices("MnemosyneService")] IChatCompletionService chatCompletionService,
             IAgentProfileService agentProfileService,
@@ -48,7 +48,7 @@ namespace ReasonMCP.Agents.Agents
             ILogger<GladosAgent> logger
         )
         {
-            _kernel = kernel;
+            _toolRegistry = toolRegistry;
             _serviceProvider = serviceProvider;
             _chatCompletionService = chatCompletionService;
             _agentProfileService = agentProfileService;
@@ -98,7 +98,7 @@ namespace ReasonMCP.Agents.Agents
                 var playbookResponse = await _chatCompletionService.GetChatMessageContentAsync(
                     playbookHistory,
                     executionSettings,
-                    _kernel,
+                    _toolRegistry.BuildKernel(gladosAgent),
                     cancellationToken
                 );
 

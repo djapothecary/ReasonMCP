@@ -1,18 +1,35 @@
 using System.ComponentModel;
-using DocumentFormat.OpenXml.Wordprocessing;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.SemanticKernel;
 using ModelContextProtocol.Server;
-using ReasonMCP.Core.Configurations;
 using ReasonMCP.Core.Interfaces;
 
 namespace ReasonMCP.Agents.Tools
 {
     public class WriteFileTool
     {
+        /// <summary>
+        /// Identity given to callers that reach this tool over MCP (not through a ReasonMCP agent).
+        /// It has no entry in ChatSettings.Agents, so the write sandbox denies it by default.
+        /// </summary>
+        public const string ExternalMcpClientAgentId = "mcp-client";
+
         private readonly ILocalFileSystemService _localFileSystemService;
         private readonly string _agentId;
+
+        /// <summary>
+        /// Used by the MCP server, which builds tool instances through DI.
+        /// </summary>
+        [ActivatorUtilitiesConstructor]
+        public WriteFileTool(
+            ILocalFileSystemService localFileSystemService
+        ) : this(localFileSystemService, ExternalMcpClientAgentId)
+        {
+        }
+
+        /// <summary>
+        /// Used by <see cref="AgentToolRegistry"/>, which binds the tool to the calling agent.
+        /// </summary>
         public WriteFileTool(
             ILocalFileSystemService localFileSystemService,
             string agentId
