@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # Windows: the vector databases load vec0.dll, and that is what the project is developed on
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Allow long paths (.reason/dotnet has deeply nested files)
+        run: git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet restore ReasonMCP.slnx
+
+      - run: dotnet build ReasonMCP.slnx --no-restore --configuration Release
+
+      - run: dotnet test ReasonMCP.slnx --no-build --configuration Release
