@@ -49,7 +49,6 @@ namespace ReasonMCP.Enrichment.Processors
                 cancellationToken
             );
 
-            await Task.Delay(500, cancellationToken);
             return file;
         }
 

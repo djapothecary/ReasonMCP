@@ -22,6 +22,30 @@ namespace ReasonMCP.Enrichment.Services
             _connectionFactory = connectionFactory;
         }
 
+        //  The SQLite "UPSERT": a new file is inserted as Pending.
+        //  An existing file is reset to Pending ONLY if its LastModified is strictly newer,
+        //  which also clears its retry count, error and claim.
+        private const string UpsertSql = @"
+            INSERT INTO IngestionQueue (
+                FilePath,
+                TargetStore,
+                Status,
+                LastModified,
+                RetryCount
+            ) VALUES (
+                @FilePath,
+                @TargetStore,
+                @Pending,
+                @LastModified,
+                0
+            ) ON CONFLICT(FilePath) DO UPDATE SET
+                TargetStore  = excluded.TargetStore,
+                Status       = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN @Pending ELSE IngestionQueue.Status END,
+                RetryCount   = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN 0 ELSE IngestionQueue.RetryCount END,
+                ErrorMessage = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN NULL ELSE IngestionQueue.ErrorMessage END,
+                ClaimedAt    = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN NULL ELSE IngestionQueue.ClaimedAt END,
+                LastModified = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN excluded.LastModified ELSE IngestionQueue.LastModified END;";
+
         public async Task UpsertToQueueAsync(
             string filePath,
             string targetStore,
@@ -29,36 +53,100 @@ namespace ReasonMCP.Enrichment.Services
             CancellationToken cancellationToken = default
         )
         {
-            //  The SQLite "UPSERT": a new file is inserted as Pending.
-            //  An existing file is reset to Pending ONLY if its LastModified is strictly newer,
-            //  which also clears its retry count, error and claim.
-            const string sql = @"
-                INSERT INTO IngestionQueue (
-                    FilePath,
-                    TargetStore,
-                    Status,
-                    LastModified,
-                    RetryCount
-                ) VALUES (
-                    @FilePath,
-                    @TargetStore,
-                    @Pending,
-                    @LastModified,
-                    0
-                ) ON CONFLICT(FilePath) DO UPDATE SET
-                    TargetStore  = excluded.TargetStore,
-                    Status       = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN @Pending ELSE IngestionQueue.Status END,
-                    RetryCount   = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN 0 ELSE IngestionQueue.RetryCount END,
-                    ErrorMessage = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN NULL ELSE IngestionQueue.ErrorMessage END,
-                    ClaimedAt    = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN NULL ELSE IngestionQueue.ClaimedAt END,
-                    LastModified = CASE WHEN excluded.LastModified > IngestionQueue.LastModified THEN excluded.LastModified ELSE IngestionQueue.LastModified END;";
-
-            await ExecuteAsync(sql, new
+            await ExecuteAsync(UpsertSql, new
             {
                 FilePath = filePath,
                 TargetStore = targetStore,
                 Pending = (int)IngestionStatus.Pending,
                 LastModified = lastModified.ToString("O") //    Store as ISO 8601 string
+            }, cancellationToken);
+        }
+
+        public async Task<int> UpsertManyToQueueAsync(
+            IEnumerable<(string FilePath, DateTime LastModified)> files,
+            string targetStore,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var rows = files
+                .Select(f => new
+                {
+                    f.FilePath,
+                    TargetStore = targetStore,
+                    Pending = (int)IngestionStatus.Pending,
+                    LastModified = f.LastModified.ToString("O")
+                })
+                .ToList();
+
+            if (rows.Count == 0)
+                return 0;
+
+            //  One transaction for the whole batch: one disk sync instead of one per file
+            using var connection = _connectionFactory.CreateConnection();
+            using var transaction = connection.BeginTransaction();
+
+            var affected = await connection.ExecuteAsync(
+                new CommandDefinition(UpsertSql, rows, transaction, cancellationToken: cancellationToken)
+            );
+
+            transaction.Commit();
+            return affected;
+        }
+
+        public async Task<IReadOnlyList<string>> RemoveMissingFromQueueAsync(
+            string targetStore,
+            IReadOnlySet<string> presentFilePaths,
+            CancellationToken cancellationToken = default
+        )
+        {
+            using var connection = _connectionFactory.CreateConnection();
+
+            var queued = await connection.QueryAsync<string>(
+                new CommandDefinition(
+                    "SELECT FilePath FROM IngestionQueue WHERE TargetStore = @TargetStore;",
+                    new { TargetStore = targetStore },
+                    cancellationToken: cancellationToken
+                )
+            );
+
+            var missing = queued.Where(path => !presentFilePaths.Contains(path)).ToList();
+            if (missing.Count == 0)
+                return missing;
+
+            using var transaction = connection.BeginTransaction();
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    "DELETE FROM IngestionQueue WHERE FilePath = @FilePath AND TargetStore = @TargetStore;",
+                    missing.Select(path => new { FilePath = path, TargetStore = targetStore }),
+                    transaction,
+                    cancellationToken: cancellationToken
+                )
+            );
+
+            transaction.Commit();
+            return missing;
+        }
+
+        public Task<int> ResetToPendingAsync(
+            string targetStore,
+            IEnumerable<IngestionStatus> fromStatuses,
+            CancellationToken cancellationToken = default
+        )
+        {
+            const string sql = @"
+                UPDATE IngestionQueue
+                SET Status       = @Pending,
+                    RetryCount   = 0,
+                    ErrorMessage = NULL,
+                    ClaimedAt    = NULL
+                WHERE TargetStore = @TargetStore
+                  AND Status IN @FromStatuses;";
+
+            return ExecuteAsync(sql, new
+            {
+                TargetStore = targetStore,
+                Pending = (int)IngestionStatus.Pending,
+                FromStatuses = fromStatuses.Select(s => (int)s).ToArray()
             }, cancellationToken);
         }
 

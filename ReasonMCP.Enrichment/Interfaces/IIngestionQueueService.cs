@@ -1,3 +1,4 @@
+using ReasonMCP.Core.Enums;
 using ReasonMCP.Core.Models;
 
 namespace ReasonMCP.Enrichment.Interfaces
@@ -31,6 +32,34 @@ namespace ReasonMCP.Enrichment.Interfaces
         /// Claims the next 'Pending' file and moves it to 'Converting' in one atomic statement.
         /// Returns null when the queue has nothing pending.
         /// </summary>
+        /// <summary>
+        /// Upserts many files in one transaction, with the same rules as <see cref="UpsertToQueueAsync"/>.
+        /// </summary>
+        Task<int> UpsertManyToQueueAsync(
+            IEnumerable<(string FilePath, DateTime LastModified)> files,
+            string targetStore,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Deletes the store's queue rows whose file is not in <paramref name="presentFilePaths"/>
+        /// (deleted, moved or now excluded) and returns their paths.
+        /// </summary>
+        Task<IReadOnlyList<string>> RemoveMissingFromQueueAsync(
+            string targetStore,
+            IReadOnlySet<string> presentFilePaths,
+            CancellationToken cancellationToken = default
+        );
+
+        /// <summary>
+        /// Moves the store's rows in any of <paramref name="fromStatuses"/> back to Pending with a clean retry count.
+        /// </summary>
+        Task<int> ResetToPendingAsync(
+            string targetStore,
+            IEnumerable<IngestionStatus> fromStatuses,
+            CancellationToken cancellationToken = default
+        );
+
         Task<FileIngestionRecord?> DequeueNextFileAsync(
             string targetStore,
             CancellationToken cancellationToken = default
