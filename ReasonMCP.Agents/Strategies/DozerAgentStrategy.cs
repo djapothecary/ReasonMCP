@@ -138,8 +138,15 @@ namespace ReasonMCP.Agents.Strategies
             string prompt
         )
         {
-            var agentResponse = new List<ChatMessageRecord>();
-            return agentResponse;
+            var agentProfile = await _agentProfileService.LoadAgentProfileAsync(
+                _settings.Agents["dozer"].AgentProfilePath
+            );
+
+            return await _dozerAgent.SendPrompt(
+                agentProfile,
+                currentContext,
+                prompt
+            );
         }
     }
 }

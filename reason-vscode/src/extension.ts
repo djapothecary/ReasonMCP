@@ -8,6 +8,7 @@ import { ExternalContextState } from './extensions/sharedState';
 import { registerEsperParticipant } from './participants/esper';
 import { registerTankParticipant } from './participants/tank';
 import { registerGladosParticipant } from './participants/glados';
+import { registerDozerParticipant } from './participants/dozer';
 
 export async function activate(context: vscode.ExtensionContext) {
     //  1.  Connect to the C# server, starting it in the background if needed
@@ -60,6 +61,7 @@ export async function activate(context: vscode.ExtensionContext) {
     registerEsperParticipant(context);
     registerTankParticipant(context);
     registerGladosParticipant(context);
+    registerDozerParticipant(context);
 }
 
 export async function deactivate() {

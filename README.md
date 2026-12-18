@@ -37,6 +37,7 @@ It is an ASP.NET Core server that runs on your own machine. It indexes your code
 | `ReasonMCP.Enrichment` | Scanning, text extraction, chunking, embedding and the ingestion queue |
 | `ReasonMCP.Enrichment.Tests` | Tests for the ingestion pipeline |
 | `ReasonMCP.Agents` | Agents, their strategies and their tools |
+| `ReasonMCP.Agents.Tests` | Tests for the agents |
 | `ReasonMCP.Skills` | Tools for browsing a library of .NET skills |
 | `ReasonMCP.Skills.Tests` | Tests for the skill library |
 | `ReasonMCP.Console` | Console host |
@@ -116,7 +117,7 @@ The extension in `reason-vscode` adds the agents to VS Code chat. Publish the se
 dotnet publish ReasonMCP.Server -c Release -r win-x64 -o C:\Tools\ReasonMCPServer
 ```
 ```powershell
-cd reason-vscode; npm install; npx @vscode/vsce package; code --install-extension reason-vscode-0.0.3.vsix
+cd reason-vscode; npm install; npx @vscode/vsce package; code --install-extension reason-vscode-0.0.4.vsix
 ```
 
 Set `reasonmcp.serverPath` in VS Code to the published program, such as `C:\Tools\ReasonMCPServer\ReasonMCP.Server.exe`. The extension starts it when needed, unless a ReasonMCP server is already running. If it fails to start, see **ReasonMCP Server** in the Output panel, and use **ReasonMCP: Start Server** to try again.

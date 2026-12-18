@@ -2,7 +2,7 @@
   "name": "reason-vscode",
   "displayName": "reason-vscode",
   "description": "Frontend for Reason AI Architect",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -176,6 +176,13 @@
         "name": "glados",
         "fullName": "Genetic Lifeform and Disk Operating System",
         "description": "GLaDOS parses it and constructs a rigid, multi-step Markdown/XML 'Test Chamber' (the Playbook)",
+        "isSticky": true
+      },
+      {
+        "id": "dozer.chat",
+        "name": "dozer",
+        "fullName": "The Mechanic",
+        "description": "Dozer runs your tests and tells you what broke",
         "isSticky": true
       }
     ],

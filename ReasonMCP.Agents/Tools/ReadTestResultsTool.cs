@@ -20,7 +20,7 @@ namespace ReasonMCP.Agents.Tools
         [KernelFunction("read_test_results")]
         [Description("Reads the failures of the last test run of a project or solution, with error messages and stack traces. Does not run anything.")]
         public async Task<string> ReadTestResultsAsync(
-            [Description("The same project or solution path that was given to run_unit_tests")] string projectPath,
+            [Description("The same project or solution that was given to run_unit_tests")] string projectPath,
             [Description("Optional. Part of a test's name, to see only that test")] string? testName = null,
             CancellationToken cancellationToken = default
         )
