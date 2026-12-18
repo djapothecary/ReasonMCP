@@ -109,7 +109,7 @@ namespace ReasonMCP.Enrichment.Utilities
 
                 if (writeConvertedOutput)
                 {
-                    Directory.CreateDirectory(convertedOutputPath);
+                    Directory.CreateDirectory(convertedOutputRoot);
 
                     await File.WriteAllTextAsync(
                         convertedOutputPath,
@@ -220,6 +220,8 @@ namespace ReasonMCP.Enrichment.Utilities
 
                     return false;
                 }
+
+                Directory.CreateDirectory(convertedOutputRoot);
 
                 await File.WriteAllTextAsync(
                     convertedOutputPath,
